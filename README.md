@@ -1,6 +1,6 @@
 SLEEPIFY 1.0
 ============
-Indirmeler surerken ekrani kapatip bilgisayari dusuk guc tuketimli calisir halde birakan
+Indirmeler yaparken ekrani kapatip bilgisayari dusuk guc tuketimli calisir halde birakan
 arayuzlu uygulama. Asil isi Engine\Sleep_Mode_3_0.ps1 (Sleep Mode 3.0) yapar.
 
 KULLANIM
