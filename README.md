@@ -16,3 +16,6 @@ Windows 10/11 + Windows PowerShell 5.1 gerekir (Windows'ta hazir gelir).
 GOREV CUBUGUNDA SLEEPIFY SIMGESI ICIN (.exe)
 Build_EXE.cmd dosyasina bir kez cift tikla. Klasorde Sleepify.exe olusur; bundan sonra
 onu ac (yonetici izni kendi ister). Sleepify.exe ayni klasorde kalmali.
+
+HIZLI İNDİRME
+uygulamanın tam sürümünü direkt indirmek için sadece sleepify.zip dosyasını indirmeniz yeterli.
