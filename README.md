@@ -18,5 +18,5 @@ Build_EXE.cmd dosyasina bir kez cift tikla. Klasorde Sleepify.exe olusur; bundan
 onu ac (yonetici izni kendi ister). Sleepify.exe ayni klasorde kalmali.
 
 HIZLI İNDİRME
-uygulamanın tam sürümünü direkt indirmek için bu bağlantıyı kullanmanız yeterli
+uygulamanın tam sürümünü direkt indirmek için bu bağlantıyı kullanmanız yada dosyalardan sleepify.zip dosyasını indirmeniz yeterli
 https://github.com/YigitTheBabo/Sleepify/raw/refs/heads/main/Sleepify.zip
