@@ -32,4 +32,4 @@ Dikkat: Ayni agda trafik sifrelenmez (http). Herkese acik Wi-Fi'de kullanma. PC 
 Boyut: yaklasik 250 KB. Kurulum yok; silmek icin once telefon erisimini kapat, sonra klasoru sil.
 Windows 10/11 + Windows PowerShell 5.1 gerekir. Telefon ozelligi gercek Windows'ta test edilmedi.
 
-https://github.com/YigitTheBabo/Sleepify/blob/490eec74f15733a74dd8fd26d9463081e9992208/Sleepify.zip
+[Sleepify 1.1 İndir](https://github.com/...)
