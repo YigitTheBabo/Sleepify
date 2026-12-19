@@ -1,4 +1,4 @@
-SLEEPIFY 1.0
+SLEEPIFY 1.1
 ============
 Indirmeler yaparken ekrani kapatip bilgisayari dusuk guc tuketimli calisir halde birakan
 arayuzlu uygulama. Asil isi Engine\Sleep_Mode_3_0.ps1 (Sleep Mode 3.0) yapar.
@@ -16,6 +16,10 @@ Windows 10/11 + Windows PowerShell 5.1 gerekir (Windows'ta hazir gelir).
 GOREV CUBUGUNDA SLEEPIFY SIMGESI ICIN (.exe)
 Build_EXE.cmd dosyasina bir kez cift tikla. Klasorde Sleepify.exe olusur; bundan sonra
 onu ac (yonetici izni kendi ister). Sleepify.exe ayni klasorde kalmali.
+
+EN SON GÜNCELLEMEDE NE GELDİ
+telefondan uzaktan sleepify ayarlarını kontrol edebilme özelliği geldi
+artık indirmeleri telefondan görebilir ve bilgisayarı uzaktan kapatabilirsiniz
 
 HIZLI İNDİRME
 uygulamanın tam sürümünü direkt indirmek için bu bağlantıyı kullanmanız yada dosyalardan sleepify.zip dosyasını indirmeniz yeterli
