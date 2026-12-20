@@ -5,7 +5,7 @@ arayuzlu uygulama. Asil isi Engine\Sleep_Mode_3_0.ps1 (Sleep Mode 3.0) yapar.
 1.1 ile telefondan izleme ve kontrol eklendi.
 
 KULLANIM
-1) Klasoru bir yere cikar (ZIP icinden calistirma).
+1) ZIP içindeki klasoru bir yere cikar (ZIP icinden calistirma).
 2) Sleepify.cmd dosyasina cift tikla, UAC penceresinde "Evet" de.
 3) Ayarlar / Uygulamalar sayfalarindan istedigini sec, Ana sayfada "Baslat"a bas.
 4) Durdurmak icin "Durdur ve geri yukle". Arayuz acilmazsa Sleepify_Hata_Ayiklama.cmd ile hatayi gor,
