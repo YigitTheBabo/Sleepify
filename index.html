@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Sleepify</title>
+<style>
+:root{--bg:#0F1115;--surface:#181B22;--surface2:#20242D;--border:#2B303B;--text:#ECEFF4;--sub:#9AA3B2;--accent:#7C6CF0;--good:#3DD68C;--bad:#F0616D;--warn:#F5B94A;--track:#343A47;color-scheme:dark}
+:root[data-theme="light"]{--bg:#F3F4F9;--surface:#FFFFFF;--surface2:#EEF0F6;--border:#E0E3EC;--text:#151823;--sub:#5F6879;--accent:#5B4BDB;--good:#12A15F;--bad:#D9384A;--warn:#C98A0B;--track:#D3D7E3;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding-top:env(safe-area-inset-top);min-height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 6px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}
+.brand img{width:34px;height:34px;border-radius:9px}
+.iconbtn{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:12px;width:40px;height:40px;font-size:18px}
+main{padding:8px 16px calc(96px + env(safe-area-inset-bottom))}
+h2{font-size:22px;margin:10px 2px 4px}
+.sub{color:var(--sub);font-size:13px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;margin:12px 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--sub);flex:none}
+.dot.on{background:var(--good)}.dot.off{background:var(--bad)}.dot.warn{background:var(--warn)}
+.big{font-size:22px;font-weight:700}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--border)}
+.kv:first-of-type{border-top:0}
+.pill{display:inline-block;background:var(--surface2);border:1px solid var(--border);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--sub)}
+.bar{height:8px;border-radius:4px;background:var(--track);overflow:hidden;margin:10px 0 6px}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:4px;transition:width 1s linear}
+.bar.ind>i{width:40%!important;animation:ind 1.4s infinite ease-in-out}
+.bar.ind{background:repeating-linear-gradient(90deg,var(--track) 0 6px,transparent 6px 10px)}
+.bar.stall>i{width:100%;background:var(--sub);opacity:.3;transition:none}
+.bar.stg>i{background:var(--warn)}
+.bar.apx>i{background:repeating-linear-gradient(45deg,var(--accent) 0 6px,var(--surface2) 6px 12px)}
+.fresh{font-size:12px;color:var(--sub);margin:6px 2px 0}.fresh.old{color:var(--warn);font-weight:600}
+@keyframes ind{0%{margin-left:-40%}100%{margin-left:100%}}
+.dl-name{font-weight:600;word-break:break-word}
+.tag{font-size:12px;color:var(--accent);font-weight:600}
+.note{font-size:12px;color:var(--sub);margin-top:6px}
+.badge{font-size:11px;border-radius:6px;padding:2px 7px;background:var(--surface2);color:var(--sub);border:1px solid var(--border)}
+.badge.approx{color:var(--warn);border-color:var(--warn)}
+button.btn{width:100%;border:1px solid var(--border);background:var(--surface2);color:var(--text);padding:14px;border-radius:14px;font-size:15px;font-weight:600;margin-top:10px;text-align:left}
+button.btn small{display:block;font-weight:400;color:var(--sub);font-size:12px;margin-top:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary small{color:#ffffffcc}
+button.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+button.danger small{color:#ffffffcc}
+button:disabled{opacity:.5}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{border:1.5px solid var(--border);background:var(--surface2);color:var(--text);padding:9px 13px;border-radius:12px;font-size:14px}
+.chip.sel{border-color:var(--accent)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--surface);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--sub);padding:10px 4px 9px;font-size:11px}
+nav button span{display:block;font-size:20px;line-height:1.2}
+nav button.act{color:var(--accent);font-weight:700}
+#login{max-width:420px;margin:12vh auto 0;padding:0 22px;text-align:center}
+#login img{width:84px;height:84px;border-radius:22px}
+input.pin{width:100%;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);border-radius:14px;padding:15px;font-size:22px;text-align:center;letter-spacing:6px;margin:16px 0 4px}
+.err{color:var(--bad);min-height:22px;font-size:14px}
+.banner{background:var(--warn);color:#1b1500;border-radius:14px;padding:12px 14px;margin:12px 0;font-weight:600}
+.banner button{margin-top:8px;border:0;background:#1b1500;color:#fff;border-radius:10px;padding:9px 14px;font-weight:600}
+#toast{position:fixed;left:14px;right:14px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px 14px;box-shadow:0 8px 30px #0006;display:none;max-height:45vh;overflow:auto}
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:5}
+#modal .sheet{background:var(--surface);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
+#modal .acts{display:flex;gap:10px;margin-top:10px}
+#modal .acts button{flex:1;margin:0;text-align:center}
+svg text{fill:var(--sub);font-size:10px}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="login" class="hidden">
+  <img src="/icon-192.png" alt="">
+  <h2>Sleepify</h2>
+  <div class="sub">Bilgisayarındaki indirmeleri izle ve kontrol et.<br>Devam etmek için PIN'ini gir.</div>
+  <input id="pin" class="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN">
+  <div id="loginErr" class="err"></div>
+  <button class="btn primary" id="loginBtn" style="text-align:center">Giriş yap</button>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <div class="brand"><img src="/icon-192.png" alt="">Sleepify</div>
+    <button class="iconbtn" id="themeBtn" aria-label="Tema">◐</button>
+  </header>
+  <main>
+    <section id="t-home"></section>
+    <section id="t-dl" class="hidden"></section>
+    <section id="t-ctl" class="hidden"></section>
+    <section id="t-info" class="hidden"></section>
+  </main>
+  <nav>
+    <button data-t="home" class="act"><span>⌂</span>Ana sayfa</button>
+    <button data-t="dl"><span>⇩</span>İndirmeler</button>
+    <button data-t="ctl"><span>⚙</span>Kontrol</button>
+    <button data-t="info"><span>ⓘ</span>Bilgi</button>
+  </nav>
+</div>
+
+<div id="toast"></div>
+<div id="modal"><div class="sheet">
+  <div class="big" id="mTitle"></div>
+  <p id="mText" class="sub"></p>
+  <input id="mPin" class="pin hidden" type="password" inputmode="numeric" placeholder="PIN">
+  <div id="mErr" class="err"></div>
+  <div class="acts"><button class="btn" id="mNo" style="text-align:center">Vazgeç</button><button class="btn danger" id="mYes" style="text-align:center">Onayla</button></div>
+</div></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(s){return document.querySelector(s)};
+var TOKEN=localStorage.getItem('sl_token')||'';
+var st=null,lastOk=0,tab='home',timer=null,busy=false,actions=[];
+var FIN={None:'Hiçbir şey yapma',Sleep:'Uykuya geç',Hibernate:'Hazırda beklet',Shutdown:'Bilgisayarı kapat'};
+var STATE={downloading:'İndiriyor',staging:'Diske yazıyor',paused:'Duraklatıldı',queued:'Sırada',stalled:'Durağan',running:'Çalışıyor',unknown:'Bilinmiyor'};
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function fmtB(n){if(n==null)return '—';var u=['B','KB','MB','GB','TB'],i=0;n=+n;while(n>=1024&&i<4){n/=1024;i++}return (i>=3?n.toFixed(2):i>=2?n.toFixed(1):Math.round(n))+' '+u[i]}
+function fmtS(b){if(b==null)return '—';return fmtB(b)+'/sn'}
+function fmtT(s){if(s==null)return '—';s=Math.round(s);var h=Math.floor(s/3600),m=Math.floor(s%3600/60);if(h>0)return h+' sa '+m+' dk';if(m>0)return m+' dk '+(s%60)+' sn';return s+' sn'}
+function dlAge(){if(!st||!st.downloadsAt||!st.serverTime)return null;function pd(x){return Date.parse(String(x).replace(/(\.\d{3})\d+/,'$1'))}var a=pd(st.serverTime)-pd(st.downloadsAt);if(isNaN(a))return null;return Math.max(0,Math.round(a/1000+(Date.now()-lastOk)/1000))}
+function fresh(){var a=dlAge();if(a==null)return '';var old=a>15;return '<div class="fresh'+(old?' old':'')+'">'+(old?'Veri eski olabilir: ':'İndirme verisi: ')+(a<3?'şimdi':a+' sn önce')+' güncellendi</div>'}
+function ago(ms){var s=Math.round((Date.now()-ms)/1000);if(s<60)return s+' sn önce';if(s<3600)return Math.round(s/60)+' dk önce';return Math.round(s/3600)+' sa önce'}
+
+/* ---- tema */
+function setTheme(t){document.documentElement.setAttribute('data-theme',t);localStorage.setItem('sl_theme',t);var m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#F3F4F9':'#0F1115'}
+setTheme(localStorage.getItem('sl_theme')||(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'));
+$('#themeBtn').onclick=function(){setTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light')};
+
+/* ---- API */
+function api(path,body){
+  var o={headers:{'Authorization':'Bearer '+TOKEN}};
+  if(body!==undefined){o.method='POST';o.body=JSON.stringify(body)}
+  return fetch(path,o).then(function(r){
+    if(r.status===401&&path!=='/api/login'&&!(body&&body.pin)){logout();throw new Error('auth')}
+    return r.json().then(function(j){j._status=r.status;return j});
+  });
+}
+function logout(){TOKEN='';localStorage.removeItem('sl_token');clearInterval(timer);$('#app').classList.add('hidden');$('#login').classList.remove('hidden');$('#pin').value=''}
+
+/* ---- giriş */
+function doLogin(){
+  var pin=$('#pin').value.trim();if(!pin)return;
+  $('#loginBtn').disabled=true;$('#loginErr').textContent='';
+  fetch('/api/login',{method:'POST',body:JSON.stringify({pin:pin})}).then(function(r){return r.json()}).then(function(j){
+    $('#loginBtn').disabled=false;
+    if(j.token){TOKEN=j.token;localStorage.setItem('sl_token',TOKEN);start()}
+    else $('#loginErr').textContent=j.error||'Giriş başarısız.';
+  }).catch(function(){$('#loginBtn').disabled=false;$('#loginErr').textContent='Bilgisayara ulaşılamıyor.'});
+}
+$('#loginBtn').onclick=doLogin;
+$('#pin').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin()});
+
+/* ---- sekmeler */
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){
+  tab=b.dataset.t;
+  document.querySelectorAll('nav button').forEach(function(x){x.classList.toggle('act',x===b)});
+  ['home','dl','ctl','info'].forEach(function(t){$('#t-'+t).classList.toggle('hidden',t!==tab)});
+  if(tab==='info')loadActions();
+  render();
+}});
+
+/* ---- yoklama */
+function poll(){
+  if(document.hidden)return;
+  api('/api/status').then(function(j){if(j.error)return;st=j;lastOk=Date.now();render()}).catch(function(e){if(e.message!=='auth')render()});
+}
+function start(){
+  $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
+  poll();clearInterval(timer);timer=setInterval(poll,3000);
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()});
+
+function online(){return st&&(Date.now()-lastOk<12000)}
+
+/* ---- çizim */
+function render(){
+  if(!st){['home','dl','ctl','info'].forEach(function(t){$('#t-'+t).innerHTML='<div class="card sub">Bağlanılıyor…</div>'});return}
+  if(tab==='home')renderHome();else if(tab==='dl')renderDl();else if(tab==='ctl')renderCtl();else renderInfo();
+}
+function banner(){
+  var h='';
+  if(!online())h+='<div class="banner" style="background:var(--bad);color:#fff">PC\'ye ulaşılamıyor. Son görülme: '+ago(lastOk)+'<br><span style="font-weight:400;font-size:13px">PC kapalı, uykuda ya da farklı bir ağda olabilir.</span></div>';
+  if(st.shutdownPending)h+='<div class="banner">Bilgisayar kapanmak üzere.<br><button id="cancelSd">Kapanmayı iptal et</button></div>';
+  return h;
+}
+function bindBanner(root){var b=root.querySelector('#cancelSd');if(b)b.onclick=function(){run('cancel_shutdown')}}
+
+function dlCard(d){
+  var p=d.percent,hasP=(p!=null);
+  var h='<div class="card"><div class="row"><span class="tag">'+esc(d.app)+(d.approx?' <span class="badge approx">tahmini</span>':'')+'</span><span class="badge">'+esc(STATE[d.state]||d.state)+'</span></div>';
+  h+='<div class="dl-name" style="margin-top:6px">'+esc(d.name)+'</div>';
+  var cls=(d.state==='staging'?' stg':'')+(d.approx?' apx':'')+(d.state==='stalled'?' stall':'');
+  if(hasP)h+='<div class="bar'+cls+'"><i style="width:'+p+'%"></i></div><div class="row"><b>'+(d.approx?'≈ ':'')+'%'+p+'</b><span class="sub">'+fmtB(d.done)+' / '+fmtB(d.total)+'</span></div>';
+  else if(d.state==='stalled')h+='<div class="bar stall"><i></i></div><div class="sub">Durağan: son 30 sn içinde yeni veri gelmedi'+(d.done!=null?' · İndirilen: '+fmtB(d.done):'')+'</div>';
+  else if(d.state==='downloading'||d.state==='running')h+='<div class="bar ind"><i></i></div><div class="sub">Toplam boyut bilinmiyor'+(d.done!=null?' · İndirilen: '+fmtB(d.done):'')+'</div>';
+  var meta=[];
+  if(d.speed!=null&&d.state!=='paused'&&d.state!=='stalled')meta.push('Hız: '+fmtS(d.speed));
+  if(d.eta!=null&&d.state!=='stalled'&&d.state!=='paused')meta.push('Kalan: ≈ '+fmtT(d.eta));
+  if(meta.length)h+='<div class="row" style="margin-top:6px"><span>'+meta.join('</span><span>')+'</span></div>';
+  if(d.note)h+='<div class="note">'+esc(d.note)+'</div>';
+  return h+'</div>';
+}
+function renderHome(){
+  var el=$('#t-home'),s=st.sleepify,on=online(),dls=st.downloads||[];
+  var act=dls.filter(function(d){return d.state==='downloading'||d.state==='staging'});
+  var h=banner();
+  h+='<div class="card"><div class="row"><div><div class="sub">'+esc(st.pc||'PC')+'</div><div class="big">'+(on?(s.active?'Sleepify aktif':'Sleepify kapalı'):'Çevrimdışı')+'</div></div><span class="dot '+(on?(s.active?'on':'warn'):'off')+'"></span></div>';
+  h+='<div style="margin-top:10px">';
+  h+='<div class="kv"><span class="sub">PC</span><span>'+(on?'Çevrimiçi':'Ulaşılamıyor')+'</span></div>';
+  if(s.active)h+='<div class="kv"><span class="sub">Çalışma süresi</span><span>'+fmtT(s.uptimeSec)+'</span></div>';
+  h+='<div class="kv"><span class="sub">Ağ hızı (indirme)</span><span>'+fmtS(st.net.bps)+'</span></div>';
+  h+='<div class="kv"><span class="sub">Bitince</span><span>'+esc(FIN[s.finishAction]||s.finishAction)+'</span></div></div></div>';
+  h+='<div class="sub" style="margin:14px 2px 0">'+(act.length?act.length+' aktif indirme':'Şu an aktif indirme görünmüyor')+'</div>';
+  act.slice(0,2).forEach(function(d){h+=dlCard(d)});
+  var rest=dls.length-Math.min(act.length,2);
+  if(rest>0)h+='<div class="sub" style="margin:10px 2px 0">+ '+rest+' indirme daha (sırada, duraklatılmış ya da diğer): İndirmeler sekmesinde</div>';
+  h+=fresh();
+  el.innerHTML=h;bindBanner(el);
+}
+function renderDl(){
+  var el=$('#t-dl'),dls=st.downloads||[];
+  var h=banner()+'<h2>İndirmeler</h2><div class="sub">Yüzde ve kalan süre yalnızca uygulamanın paylaştığı bilgiden gelir. Kalan süre bir tahmindir.</div>';
+  if(!dls.length)h+='<div class="card sub">İndirme bulunamadı. Steam, qBittorrent, Epic, Xbox/Store ve tarayıcı indirmeleri otomatik izlenir.</div>';
+  h+=fresh();
+  dls.forEach(function(d){h+=dlCard(d)});
+  el.innerHTML=h;bindBanner(el);
+}
+function renderCtl(){
+  var el=$('#t-ctl'),s=st.sleepify,fa=s.finishAction;
+  var h=banner()+'<h2>Kontrol</h2><div class="sub">Yalnızca hazır düğmeler çalışır; serbest komut yok.</div>';
+  h+=s.active?'<button class="btn danger" data-c="stop">Sleepify\'ı durdur ve geri yükle<small>Güç ayarları eski haline döner</small></button>'
+             :'<button class="btn primary" data-c="start">Sleepify\'ı başlat<small>PC\'deki kayıtlı ayarlarla başlar</small></button>';
+  h+='<button class="btn" data-c="wake">Bilgisayarı aç<small>Sahte uyku modunu kapatır, ekranı açar. İndirmeler sürer.</small></button>';
+  h+='<button class="btn" data-c="stopdl_normal" data-risky="1" data-t="İndirmeleri durdur ve normal moda dön" data-x="İndirme uygulamalarına nazik bir kapatma isteği gönderilir (indirme silinmez, zorla kapatma yok). Ardından PC normal moda döner.">İndirmeleri durdur ve normal moda dön<small>Uygulamalara kapatma isteği gönderir, indirme silinmez</small></button>';
+  h+='<button class="btn danger" data-c="stopdl_shutdown" data-risky="1" data-t="İndirmeleri durdur ve bilgisayarı kapat" data-x="İndirme uygulamalarına kapatma isteği gönderilir, ayarlar geri yüklenir ve PC 60 saniye içinde kapanır. Bu sürede iptal edebilirsin. Kapandıktan sonra telefondan açamazsın.">İndirmeleri durdur ve bilgisayarı kapat<small>60 sn uyarı verir; iptal edebilirsin</small></button>';
+  h+='<div class="card"><b>Bitince ne yapılsın?</b><div class="sub">Bir sonraki başlatmada geçerli olur.</div><div class="chips">';
+  Object.keys(FIN).forEach(function(k){h+='<button class="chip'+(k===fa?' sel':'')+'" data-fin="'+k+'">'+esc(FIN[k])+'</button>'});
+  h+='</div></div>';
+  h+='<div class="card"><b>Profil</b><div class="sub">Bir sonraki başlatmada geçerli olur.</div><div class="chips"><button class="chip" data-prof="balanced">Dengeli</button><button class="chip" data-prof="saver">Maksimum tasarruf</button><button class="chip" data-prof="fast">Hızlı indirme</button></div></div>';
+  el.innerHTML=h;bindBanner(el);
+  el.querySelectorAll('[data-c]').forEach(function(b){b.onclick=function(){
+    if(b.dataset.risky)ask(b.dataset.t,b.dataset.x,b.dataset.c);else run(b.dataset.c)}});
+  el.querySelectorAll('[data-fin]').forEach(function(b){b.onclick=function(){run('set_finish',b.dataset.fin)}});
+  el.querySelectorAll('[data-prof]').forEach(function(b){b.onclick=function(){run('set_profile',b.dataset.prof)}});
+}
+function spark(hist){
+  if(!hist||hist.length<2)return '<div class="sub">Yeterli veri yok (örnekler birkaç saniyede bir alınır).</div>';
+  var W=320,H=90,max=Math.max.apply(null,hist.concat([100])),n=hist.length,pts=hist.map(function(v,i){return (i*(W/(Math.max(n-1,1)))).toFixed(1)+','+(H-4-(v/max)*(H-14)).toFixed(1)}).join(' ');
+  return '<svg viewBox="0 0 '+W+' '+(H+14)+'" width="100%"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="'+pts+'"/><text x="2" y="10">'+fmtB(max*1024)+'/sn</text><text x="2" y="'+(H+11)+'">'+Math.round(n*5/60)+' dk öncesi → şimdi</text></svg>';
+}
+function renderInfo(){
+  var el=$('#t-info');
+  var h=banner()+'<h2>Bilgi</h2>';
+  h+='<div class="card"><b>Son 30 dakika ağ hızı</b><div style="margin-top:8px">'+spark(st.net.history)+'</div></div>';
+  h+='<div class="card"><div class="kv"><span class="sub">PC ile son iletişim</span><span>'+ago(lastOk)+'</span></div><div class="kv"><span class="sub">PC adı</span><span>'+esc(st.pc||'—')+'</span></div><div class="kv"><span class="sub">Sürüm</span><span>Sleepify '+esc(st.version)+'</span></div></div>';
+  h+='<div class="card"><b>Son işlemler</b><div class="note" id="acts">'+(actions.length?actions.map(esc).join('<br>'):'Henüz işlem yok')+'</div></div>';
+  h+='<div class="card sub">Bu sayfa yalnızca izler ve hazır düğmeleri çalıştırır. Yapay zekâ yardımıyla geliştirilmiştir; hata yapabilir. Kalan süreler tahmindir, bazı uygulamalar ilerleme bilgisi paylaşmaz. PC kapalı ya da uykudaysa ulaşılamaz.</div>';
+  h+='<button class="btn" id="logout" style="text-align:center">Çıkış yap</button>';
+  el.innerHTML=h;bindBanner(el);$('#logout').onclick=logout;
+}
+function loadActions(){api('/api/actions').then(function(j){actions=(j.lines||[]).slice().reverse();if(tab==='info')renderInfo()}).catch(function(){})}
+
+/* ---- komutlar */
+var toastT=null;
+function toast(html){var t=$('#toast');t.innerHTML=html;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(function(){t.style.display='none'},9000)}
+$('#toast').onclick=function(){this.style.display='none'};
+function run(cmd,value,pin){
+  if(busy)return;busy=true;toast('<span class="sub">Gönderiliyor…</span>');
+  var body={cmd:cmd};if(value)body.value=value;if(pin)body.pin=pin;
+  return api('/api/cmd',body).then(function(j){
+    busy=false;
+    if(j.error){toast('<b style="color:var(--bad)">'+esc(j.error)+'</b>');return j}
+    var h='<b style="color:var(--'+(j.ok?'good':'bad')+')">'+esc(j.message||'')+'</b>';
+    if(j.report&&j.report.length){h+='<div class="note">';j.report.forEach(function(r){h+='• <b>'+esc(r.app)+':</b> '+esc(r.result)+'<br>'});h+='</div>'}
+    toast(h);poll();return j;
+  }).catch(function(e){busy=false;if(e.message!=='auth')toast('<b style="color:var(--bad)">PC\'ye ulaşılamadı.</b>')});
+}
+var pending=null;
+function ask(title,text,cmd){
+  pending=cmd;$('#mTitle').textContent=title;$('#mText').textContent=text;$('#mPin').value='';$('#mErr').textContent='';
+  $('#mPin').classList.remove('hidden');$('#modal').style.display='flex';setTimeout(function(){$('#mPin').focus()},50);
+}
+$('#mNo').onclick=function(){$('#modal').style.display='none';pending=null};
+$('#mYes').onclick=function(){
+  var pin=$('#mPin').value.trim();if(!pin){$('#mErr').textContent='PIN gerekli.';return}
+  $('#mErr').textContent='';var cmd=pending;
+  busy=true;api('/api/cmd',{cmd:cmd,pin:pin}).then(function(j){
+    busy=false;
+    if(j.error){$('#mErr').textContent=j.error;return}
+    $('#modal').style.display='none';pending=null;
+    var h='<b style="color:var(--'+(j.ok?'good':'bad')+')">'+esc(j.message||'')+'</b>';
+    if(j.report&&j.report.length){h+='<div class="note">';j.report.forEach(function(r){h+='• <b>'+esc(r.app)+':</b> '+esc(r.result)+'<br>'});h+='</div>'}
+    toast(h);poll();
+  }).catch(function(e){busy=false;if(e.message!=='auth')$('#mErr').textContent='PC\'ye ulaşılamadı.'});
+};
+
+if('serviceWorker' in navigator){/* çevrimdışı önbellek bilerek kullanılmıyor: güncel durum önemli */}
+if(TOKEN){start()}else{$('#login').classList.remove('hidden')}
+})();
+</script>
+</body>
+</html>
