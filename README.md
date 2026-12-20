@@ -30,6 +30,7 @@ Indirme ilerlemesi: Steam, qBittorrent (Web Arayuzu acik olmali), Epic (tahmini)
 Sunucu sorunlari: Telefon_Sunucu_Hata_Ayiklama.cmd veya %ProgramData%\Sleepify\server.log
 Dikkat: Ayni agda trafik sifrelenmez (http). Herkese acik Wi-Fi'de kullanma. PC kapaliysa/uykudaysa ulasilamaz.
 Boyut: yaklasik 250 KB. Kurulum yok; silmek icin once telefon erisimini kapat, sonra klasoru sil.
-Windows 10/11 + Windows PowerShell 5.1 gerekir.
+Windows 10/11 + Windows PowerShell 5.1 gerekir. Telefon web sürümünde bazı teknik ve basit hatalar olabilir ancak
+ilerleyen güncellemelerde düzeltilecektir.
 
 [Sleepify 1.1 İndir](https://github.com/YigitTheBabo/Sleepify/raw/refs/heads/main/Sleepify.zip)
