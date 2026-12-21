@@ -3,11 +3,9 @@ SLEEPIFY 1.1
 Indirmeler surerken ekrani kapatip bilgisayari dusuk guc tuketimli calisir halde birakan
 arayuzlu uygulama. Asil isi Engine\Sleep_Mode_3_0.ps1 (Sleep Mode 3.0) yapar.
 1.1 ile telefondan izleme ve kontrol eklendi.
-Duzeltme: Telefon sunucusu hafifletildi (islemci kullanimi dusuruldu, yavas okuyucular sayfayi bekletmiyor).
-Duzeltme: Yanlis 'Epic indiriyor' karti duzeltildi; Xbox uygulamasi indirmeleri icin yedek okuyucu eklendi. Xbox_Tani.cmd: Xbox indirmesi gorunmuyorsa calistirip cikan dosyayi paylas.
 
 KULLANIM
-1) Klasoru bir yere cikar (ZIP icinden calistirma).
+1) ZIP içindeki klasoru bir yere cikar (ZIP icinden calistirma).
 2) Sleepify.cmd dosyasina cift tikla, UAC penceresinde "Evet" de.
 3) Ayarlar / Uygulamalar sayfalarindan istedigini sec, Ana sayfada "Baslat"a bas.
 4) Durdurmak icin "Durdur ve geri yukle". Arayuz acilmazsa Sleepify_Hata_Ayiklama.cmd ile hatayi gor,
@@ -32,5 +30,7 @@ Indirme ilerlemesi: Steam, qBittorrent (Web Arayuzu acik olmali), Epic (tahmini)
 Sunucu sorunlari: Telefon_Sunucu_Hata_Ayiklama.cmd veya %ProgramData%\Sleepify\server.log
 Dikkat: Ayni agda trafik sifrelenmez (http). Herkese acik Wi-Fi'de kullanma. PC kapaliysa/uykudaysa ulasilamaz.
 Boyut: yaklasik 250 KB. Kurulum yok; silmek icin once telefon erisimini kapat, sonra klasoru sil.
-Windows 10/11 + Windows PowerShell 5.1 gerekir. Telefon web surumunde bazi teknik ve basit hatalar olabilir,
-ilerleyen guncellemelerde duzeltilecektir.
+Windows 10/11 + Windows PowerShell 5.1 gerekir. Telefon web sürümünde bazı teknik ve basit hatalar olabilir ancak
+ilerleyen güncellemelerde düzeltilecektir.
+
+[Sleepify 1.1 İndir](https://github.com/YigitTheBabo/Sleepify/raw/refs/heads/main/Sleepify.zip)
