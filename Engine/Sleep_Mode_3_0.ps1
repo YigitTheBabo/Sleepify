@@ -36,6 +36,7 @@ param(
     [switch]$NoLimit,
     [switch]$KeepLidAction,
     [switch]$KeepBoost,
+    [switch]$KeepScreenOn,       # Sleepify: ekranı karartma / kapatma
     [ValidateSet('Ask', 'None', 'Sleep', 'Hibernate', 'Shutdown')][string]$FinishAction = 'Ask',
     [ValidateRange(1, 60)][int]$DisplayOffMinutes = 1,
     [ValidateRange(30, 100)][int]$CpuMaxPercent = 70,
@@ -664,7 +665,7 @@ if (-not (Test-Admin)) {
     foreach ($key in $PSBoundParameters.Keys) {
         $val = $PSBoundParameters[$key]
         if ($val -is [switch]) { if ($val.IsPresent) { $argList += "-$key" } }
-        else { $argList += "-$key"; $argList += "$val" }
+        else { $argList += "-$key"; $argList += ('"{0}"' -f $val) }
     }
     try {
         Start-Process -FilePath 'powershell.exe' -ArgumentList $argList -Verb RunAs | Out-Null
@@ -885,7 +886,7 @@ try {
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Restore -Quiet' -f $Script:InstalledScript)
     $trigger = New-ScheduledTaskTrigger -AtStartup
     $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-    $tsettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -StartWhenAvailable
+    $tsettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
     Register-ScheduledTask -TaskName $Script:TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $tsettings -Force | Out-Null
     Say '  Yeniden başlatma güvenliği: otomatik geri yükleme görevi kaydedildi.' Gray
 }
@@ -914,7 +915,7 @@ try {
 
     $PS = '54533251-82be-4824-96c1-47b60b740d00'   # İşlemci güç yönetimi
     $items = @(
-        @{ Label = 'Ekranı kapatma süresi (sn)';       Sub = '7516b95f-f776-4464-8c53-06167f40cc99'; Set = '3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e'; Value = ($DisplayOffMinutes * 60) },
+        @{ Label = 'Ekranı kapatma süresi (sn)';       Sub = '7516b95f-f776-4464-8c53-06167f40cc99'; Set = '3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e'; Value = $(if ($KeepScreenOn) { 0 } else { $DisplayOffMinutes * 60 }) },
         @{ Label = 'Otomatik uyku (sn, 0=asla)';       Sub = '238c9fa8-0aad-41ed-83f4-97be242c8f20'; Set = '29f6c1db-86da-48c5-9fdb-f2b67b1f44da'; Value = 0 },
         @{ Label = 'Otomatik hazırda bekletme (0=asla)'; Sub = '238c9fa8-0aad-41ed-83f4-97be242c8f20'; Set = '9d7815a6-7ee4-497e-8888-515a05f02364'; Value = 0 },
         @{ Label = 'İşlemci en yüksek durumu (%)';     Sub = $PS; Set = 'bc5038f7-23e0-4960-96da-33abaf5935ec'; Value = $CpuMaxPercent },
@@ -979,7 +980,7 @@ try {
     Say '                    SLEEP MODE 3.0 AKTİF' Green
     Say '============================================================' Green
     Say '[5/5] Durum:' White
-    Say ('  Ekran:            ' + $DisplayOffMinutes + ' dk hareketsizlikte kapanır (şimdi de kapatılacak)') Gray
+    Say ('  Ekran:            ' + $(if ($KeepScreenOn) { 'açık kalacak' } else { "$DisplayOffMinutes dk hareketsizlikte kapanır (şimdi de kapatılacak)" })) Gray
     Say ('  İşlemci üst sınır: %' + $CpuMaxPercent + $(if ($KeepBoost) { '' } else { ', turbo kapalı' })) Gray
     Say ('  Sınırlanan işlem: ' + $limitCount + $(if ($NoLimit) { ' (-NoLimit)' } else { ' (Verimlilik Modu + düşük öncelik)' })) Gray
     $prLabels = @($Script:ProtectedNames.Values | Sort-Object -Unique)
@@ -992,9 +993,11 @@ try {
     }
     Say '  Bu pencereyi kapatma (küçültebilirsin); içine tıklamana gerek yok.' Gray
     Say ''
-    Say '  Ekran 5 saniye içinde kapanacak...' Gray
-    Start-Sleep -Seconds 5
-    [SM3Native]::MonitorOff()
+    if (-not $KeepScreenOn) {
+        Say '  Ekran 5 saniye içinde kapanacak...' Gray
+        Start-Sleep -Seconds 5
+        [SM3Native]::MonitorOff()
+    }
 
     # ---- Bekleme döngüsü -------------------------------------------------------
     function Get-NetBytes {

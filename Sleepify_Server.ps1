@@ -3,9 +3,11 @@
 $ErrorActionPreference = 'Continue'
 $Script:Dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $Script:Dir 'SleepifyShared.ps1'), [Text.Encoding]::UTF8)))
+$Script:OcrFile = Join-Path $Script:Dir 'SleepifyOcr.ps1'
+. ([scriptblock]::Create([IO.File]::ReadAllText($Script:OcrFile, [Text.Encoding]::UTF8)))
 $Script:Engine = Join-Path (Join-Path $Script:Dir 'Engine') 'Sleep_Mode_3_0.ps1'
 $Script:PhoneDir = Join-Path $Script:Dir 'phone'
-$Script:Version = '1.1'
+$Script:Version = '1.2'
 
 function Write-ServerLog([string]$m) {
     try { Add-Content -LiteralPath (Join-Path (Get-SleepifyData) 'server.log') -Value ('{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) -Encoding UTF8 } catch { }
@@ -184,14 +186,17 @@ function Connect-Qb {
 }
 function Get-QbDownloads {
     $c = $Script:Cfg
+    $Script:QbOk = $false
     if (-not $c['QbUrl']) { return @() }
     if (-not (Test-ProcessRunning @('qbittorrent'))) { if (-not $env:SLEEPIFY_QBTEST) { return @() } }
-    $list = $null
-    try { $list = Invoke-QbApi '/api/v2/torrents/info?filter=all' 'Get' $null }
+    # Boş liste "torrent yok" demektir; hata ile karıştırılmamalı
+    $list = @(); $read = $false
+    try { $list = @(Invoke-QbApi '/api/v2/torrents/info?filter=all' 'Get' $null); $read = $true }
     catch {
-        if (Connect-Qb) { try { $list = Invoke-QbApi '/api/v2/torrents/info?filter=all' 'Get' $null } catch { } }
+        if (Connect-Qb) { try { $list = @(Invoke-QbApi '/api/v2/torrents/info?filter=all' 'Get' $null); $read = $true } catch { } }
     }
-    if ($null -eq $list) {
+    $Script:QbOk = $read
+    if (-not $read) {
         $it = New-DlItem 'qb:webui' 'qBittorrent' 'qBittorrent çalışıyor' 'unknown'
         $it.note = 'İlerleme okunamadı. qBittorrent > Seçenekler > Web Arayüzü açık olmalı; adres/kullanıcı/parola Sleepify > Telefon sayfasında girilmeli.'
         return @($it)
@@ -211,6 +216,7 @@ function Get-QbDownloads {
     return $out
 }
 function Suspend-QbTorrents {
+    if (-not $Script:QbOk) { [void](Connect-Qb) }
     try {
         try { [void](Invoke-QbApi '/api/v2/torrents/pause' 'Post' @{ hashes = 'all' }) }
         catch { [void](Invoke-QbApi '/api/v2/torrents/stop' 'Post' @{ hashes = 'all' }) }
@@ -448,7 +454,8 @@ function Update-Items($items) {
                 $dt = ($now - $prev.t).TotalSeconds
                 $d = [double]($it.done - $prev.done); if ($d -lt 0) { $d = 0 }
                 # Değişim yoksa ve son ölçümden bu yana az zaman geçtiyse ölçümü uzat (Steam/Epic veriyi parça parça yazar)
-                if ($dt -ge 2 -and ($d -gt 0 -or $dt -ge 12)) {
+                $idleWait = 12; if ($it.needsActivity) { $idleWait = 45 }   # Store/Xbox verisi 30 sn'de bir yenilenir
+                if ($dt -ge 2 -and ($d -gt 0 -or $dt -ge $idleWait)) {
                     $inst = $d / $dt
                     $sp = $inst; if ($prev.speed -ne $null -and $prev.speed -gt 0) { $sp = 0.6 * $prev.speed + 0.4 * $inst }
                     $chg = $prev.changedAt; if ($d -gt 0) { $chg = $now }
@@ -474,7 +481,39 @@ function Update-Items($items) {
     }
     return $result
 }
+# ---- OCR takibi (seçiliyse klasik okuyucular çalışmaz)
+$Script:OcrAt = [DateTime]::MinValue
+$Script:OcrState = @{ sig = ''; value = $null; reason = 'İlk okuma bekleniyor.'; goodAt = [DateTime]::MinValue; full = 0 }
+function Update-Ocr {
+    $Script:OcrAt = [DateTime]::UtcNow
+    if ((Get-SleepifySettings)['TrackMethod'] -ne 'Ocr') { $Script:OcrState.sig = ''; return }
+    $cfg = Get-OcrConfig
+    $sig = ''; if ($cfg) { $sig = '{0}|{1}|{2}|{3}|{4}|{5}' -f $cfg.Process, $cfg.Title, $cfg.X, $cfg.Y, $cfg.W, $cfg.H }
+    if ($sig -ne $Script:OcrState.sig) { $Script:OcrState = @{ sig = $sig; value = $null; reason = ''; goodAt = [DateTime]::MinValue; full = 0 } }
+    if (-not $cfg) { $Script:OcrState.reason = 'OCR kurulumu tamamlanmadı. PC''de Telefon erişimi sayfasından pencere ve alan seç.'; return }
+    $r = Read-OcrOnce $cfg
+    $Script:OcrState.reason = $r.reason
+    if ($r.ok) {
+        $Script:OcrState.value = $r.value; $Script:OcrState.goodAt = [DateTime]::UtcNow
+        if ($r.value -eq 100) { $Script:OcrState.full++ } else { $Script:OcrState.full = 0 }
+    }
+    else { $Script:OcrState.full = 0 }
+}
+function Get-OcrItem {
+    if ($Script:OcrAt -eq [DateTime]::MinValue -or -not $Script:OcrState.sig) { Update-Ocr }
+    $cfg = Get-OcrConfig
+    $name = 'OCR takibi'; if ($cfg) { $name = [string]$cfg.Title }
+    $st = 'downloading'; if ($Script:OcrState.reason) { $st = 'stalled' }; if ($null -eq $Script:OcrState.value) { $st = 'unknown' }
+    $it = New-DlItem 'ocr:1' 'OCR takibi' $name $st
+    $it.percent = $Script:OcrState.value
+    $it.note = $Script:OcrState.reason
+    if ($Script:OcrState.reason -and $null -ne $Script:OcrState.value) { $it.note += ' Son okunan değer gösteriliyor.' }
+    if ($Script:OcrState.full -ge 2) { $it.note = 'Yüzde 100 okundu: indirme tamamlanmış görünüyor.' }
+    $it.Remove('needsActivity')
+    return $it
+}
 function Get-AllDownloads {
+    if ((Get-SleepifySettings)['TrackMethod'] -eq 'Ocr') { return @(Get-OcrItem) }
     $items = @()
     foreach ($fn in 'Get-SteamDownloads', 'Get-QbDownloads', 'Get-EpicDownloads', 'Get-XboxGamesDownloads', 'Get-DoDownloads', 'Get-PartFileDownloads') {
         $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -500,7 +539,7 @@ function Get-AllDownloads {
 function Refresh-Downloads {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $Script:Cfg = Get-PhoneConfig
-    $Script:Cache = @{ time = [DateTime]::UtcNow; items = (Get-AllDownloads) }
+    $Script:Cache = @{ time = [DateTime]::UtcNow; items = @(Get-AllDownloads) }
     $Script:LastRefreshMs = $sw.ElapsedMilliseconds
 }
 
@@ -543,7 +582,8 @@ function Invoke-Restore([int]$waitSec) {
     $sf = Join-Path (Get-EngineData) 'state.json'
     if (-not (Test-Path -LiteralPath $sf)) { return 'Sleepify zaten kapalıydı.' }
     $p = Start-Hidden 'powershell.exe' ('-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}" -Restore -Quiet' -f $Script:Engine)
-    if ($p) { [void]$p.WaitForExit($waitSec * 1000) } else { return '(test modu: geri yükleme çalıştırılmadı)' }
+    if (-not $p) { return '(test modu: geri yükleme çalıştırılmadı)' }
+    if (-not $p.WaitForExit($waitSec * 1000)) { return 'Geri yükleme hâlâ sürüyor.' }
     return 'Güç ayarları geri yüklendi.'
 }
 function Wake-Display {
@@ -551,14 +591,14 @@ function Wake-Display {
     try {
         Add-Type -Namespace SleepifyNative -Name Win -ErrorAction SilentlyContinue -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, UIntPtr e);
-[DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+[DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
 [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);
 '@
-        [void][SleepifyNative.Win]::SendMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr](-1))
+        [void][SleepifyNative.Win]::PostMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr](-1))
         [SleepifyNative.Win]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero)
         [SleepifyNative.Win]::mouse_event(1, -1, 0, 0, [UIntPtr]::Zero)
-        [void][SleepifyNative.Win]::SetThreadExecutionState(0x80000002)
-        [void][SleepifyNative.Win]::SetThreadExecutionState(0x80000000)
+        [void][SleepifyNative.Win]::SetThreadExecutionState([uint32]2147483650)
+        [void][SleepifyNative.Win]::SetThreadExecutionState([uint32]2147483648)
     }
     catch { Write-ServerLog ('Ekran uyandırma hatası: ' + $_.Exception.Message) }
 }
@@ -697,7 +737,8 @@ function Test-Auth($ctx) {
     if ($h -and $h.StartsWith('Bearer ')) {
         $t = $h.Substring(7)
         if ($Script:Tokens.ContainsKey($t)) {
-            if ($Script:Tokens[$t] -gt (Get-Date)) { return $true }
+            $s = $Script:Tokens[$t]
+            if ($s.exp -gt (Get-Date) -and $s.pin -ceq [string](Get-PhoneConfig)['PinHash']) { return $true }
             $Script:Tokens.Remove($t)
         }
     }
@@ -788,7 +829,7 @@ function Handle-Request($ctx) {
         if ($null -eq $b -or -not $b.pin) { Send-Json $ctx 400 @{ error = 'PIN gerekli.' }; return }
         $r = Test-PinLockout $ip ([string]$b.pin)
         if (-not $r.ok) { Send-Json $ctx $r.code @{ error = $r.message }; return }
-        $tok = New-Token; $Script:Tokens[$tok] = (Get-Date).AddHours(12)
+        $tok = New-Token; $Script:Tokens[$tok] = @{ exp = (Get-Date).AddHours(12); pin = [string](Get-PhoneConfig)['PinHash'] }
         Write-PhoneAction ("Telefon girişi: $ip")
         Send-Json $ctx 200 @{ token = $tok; expiresInSec = 43200 }
         return
@@ -841,6 +882,9 @@ while ($listener.IsListening) {
         $ar = $listener.BeginGetContext($null, $null)
     }
     if (([DateTime]::UtcNow - $Script:LastNet).TotalSeconds -ge 4.5) { Sample-Net }
+    if (([DateTime]::UtcNow - $Script:OcrAt).TotalSeconds -ge 10) {
+        try { Update-Ocr; if ($Script:OcrState.sig -or (Get-SleepifySettings)['TrackMethod'] -eq 'Ocr') { Refresh-Downloads } } catch { Write-ServerLog ('OCR hatası: ' + $_.Exception.Message) }
+    }
     $viewer = (((Get-Date) - $Script:LastRequest).TotalSeconds -lt 120)
     $age = ([DateTime]::UtcNow - $Script:Cache.time).TotalSeconds
     if (($viewer -and $age -gt 5) -or $age -gt 120) { try { Refresh-Downloads } catch { Write-ServerLog ('Yenileme hatası: ' + $_.Exception.Message) } }

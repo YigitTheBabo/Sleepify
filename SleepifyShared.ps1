@@ -44,7 +44,7 @@ function Get-SleepifySettings {
     $d = [ordered]@{
         Theme = 'Dark'; FinishAction = 'None'; DisplayOff = 1; CpuMax = 70; Epp = 75
         IdleMinutes = 15; IdleKBps = 50; LimitOthers = $true; DisableBoost = $true; LidNothing = $true
-        Unprotected = @(); ExtraProtect = ''
+        Unprotected = @(); ExtraProtect = ''; DarkScreen = $true; TrackMethod = 'Classic'; DarkBeforeOcr = $true
     }
     $f = Join-Path (Get-SleepifyData) 'settings.json'
     try {
@@ -64,6 +64,7 @@ function Save-SleepifySettings($cfg) {
 # Motor için komut satırı argümanları (arayüzdeki Başlat ile aynı)
 function Build-EngineArgs($engine, $c) {
     $a = '-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}" -Auto -FinishAction {1} -DisplayOffMinutes {2} -CpuMaxPercent {3} -EppPercent {4} -IdleMinutes {5} -IdleKBps {6}' -f $engine, $c['FinishAction'], [int]$c['DisplayOff'], [int]$c['CpuMax'], [int]$c['Epp'], [int]$c['IdleMinutes'], [int]$c['IdleKBps']
+    if (-not $c['DarkScreen'] -or $c['TrackMethod'] -eq 'Ocr') { $a += ' -KeepScreenOn' }
     if (-not $c['LimitOthers']) { $a += ' -NoLimit' }
     if (-not $c['DisableBoost']) { $a += ' -KeepBoost' }
     if (-not $c['LidNothing']) { $a += ' -KeepLidAction' }

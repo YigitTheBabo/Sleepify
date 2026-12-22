@@ -75,9 +75,16 @@ public static class Program
 '@
 
     Add-Type -AssemblyName System.Windows.Forms
-    $refs = @([psobject].Assembly.Location, [System.Windows.Forms.Form].Assembly.Location)
-    Add-Type -TypeDefinition $src -OutputAssembly $exe -OutputType WindowsApplication -ReferencedAssemblies $refs `
-        -CompilerOptions ('/win32icon:"{0}" /win32manifest:"{1}"' -f $ico, $mf)
+    $cp = New-Object System.CodeDom.Compiler.CompilerParameters
+    $cp.GenerateExecutable = $true
+    $cp.OutputAssembly = $exe
+    $cp.CompilerOptions = '/target:winexe /win32icon:"{0}" /win32manifest:"{1}"' -f $ico, $mf
+    [void]$cp.ReferencedAssemblies.Add('System.dll')
+    [void]$cp.ReferencedAssemblies.Add([System.Linq.Enumerable].Assembly.Location)   # System.Core.dll
+    [void]$cp.ReferencedAssemblies.Add([psobject].Assembly.Location)
+    [void]$cp.ReferencedAssemblies.Add([System.Windows.Forms.Form].Assembly.Location)
+    $res = (New-Object Microsoft.CSharp.CSharpCodeProvider).CompileAssemblyFromSource($cp, $src)
+    if ($res.Errors.HasErrors) { throw (($res.Errors | ForEach-Object { $_.ToString() }) -join "`n") }
 
     if (-not (Test-Path -LiteralPath $exe)) { throw 'Sleepify.exe oluşturulamadı.' }
     Write-Host ''
