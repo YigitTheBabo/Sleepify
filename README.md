@@ -41,4 +41,4 @@ ilerleyen guncellemelerde duzeltilecektir.
 - Davranis: "Sleepify acikken ekrani karart" secenegi. OCR takibinde ekran acik kalir (daha fazla elektrik harcayabilir).
 - buglar düzeltildi ve sorunlar yok denilecek kadar azaltıldı
   
-𝐒𝐥𝐞𝐞𝐩𝐢𝐟𝐲 𝟏.𝟐 𝐈𝐧𝐝𝐢𝐫
+
