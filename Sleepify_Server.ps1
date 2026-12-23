@@ -186,17 +186,14 @@ function Connect-Qb {
 }
 function Get-QbDownloads {
     $c = $Script:Cfg
-    $Script:QbOk = $false
     if (-not $c['QbUrl']) { return @() }
     if (-not (Test-ProcessRunning @('qbittorrent'))) { if (-not $env:SLEEPIFY_QBTEST) { return @() } }
-    # Boş liste "torrent yok" demektir; hata ile karıştırılmamalı
-    $list = @(); $read = $false
-    try { $list = @(Invoke-QbApi '/api/v2/torrents/info?filter=all' 'Get' $null); $read = $true }
+    $list = $null
+    try { $list = Invoke-QbApi '/api/v2/torrents/info?filter=all' 'Get' $null }
     catch {
-        if (Connect-Qb) { try { $list = @(Invoke-QbApi '/api/v2/torrents/info?filter=all' 'Get' $null); $read = $true } catch { } }
+        if (Connect-Qb) { try { $list = Invoke-QbApi '/api/v2/torrents/info?filter=all' 'Get' $null } catch { } }
     }
-    $Script:QbOk = $read
-    if (-not $read) {
+    if ($null -eq $list) {
         $it = New-DlItem 'qb:webui' 'qBittorrent' 'qBittorrent çalışıyor' 'unknown'
         $it.note = 'İlerleme okunamadı. qBittorrent > Seçenekler > Web Arayüzü açık olmalı; adres/kullanıcı/parola Sleepify > Telefon sayfasında girilmeli.'
         return @($it)
@@ -216,7 +213,6 @@ function Get-QbDownloads {
     return $out
 }
 function Suspend-QbTorrents {
-    if (-not $Script:QbOk) { [void](Connect-Qb) }
     try {
         try { [void](Invoke-QbApi '/api/v2/torrents/pause' 'Post' @{ hashes = 'all' }) }
         catch { [void](Invoke-QbApi '/api/v2/torrents/stop' 'Post' @{ hashes = 'all' }) }
@@ -454,8 +450,7 @@ function Update-Items($items) {
                 $dt = ($now - $prev.t).TotalSeconds
                 $d = [double]($it.done - $prev.done); if ($d -lt 0) { $d = 0 }
                 # Değişim yoksa ve son ölçümden bu yana az zaman geçtiyse ölçümü uzat (Steam/Epic veriyi parça parça yazar)
-                $idleWait = 12; if ($it.needsActivity) { $idleWait = 45 }   # Store/Xbox verisi 30 sn'de bir yenilenir
-                if ($dt -ge 2 -and ($d -gt 0 -or $dt -ge $idleWait)) {
+                if ($dt -ge 2 -and ($d -gt 0 -or $dt -ge 12)) {
                     $inst = $d / $dt
                     $sp = $inst; if ($prev.speed -ne $null -and $prev.speed -gt 0) { $sp = 0.6 * $prev.speed + 0.4 * $inst }
                     $chg = $prev.changedAt; if ($d -gt 0) { $chg = $now }
@@ -539,7 +534,7 @@ function Get-AllDownloads {
 function Refresh-Downloads {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $Script:Cfg = Get-PhoneConfig
-    $Script:Cache = @{ time = [DateTime]::UtcNow; items = @(Get-AllDownloads) }
+    $Script:Cache = @{ time = [DateTime]::UtcNow; items = (Get-AllDownloads) }
     $Script:LastRefreshMs = $sw.ElapsedMilliseconds
 }
 
@@ -582,8 +577,7 @@ function Invoke-Restore([int]$waitSec) {
     $sf = Join-Path (Get-EngineData) 'state.json'
     if (-not (Test-Path -LiteralPath $sf)) { return 'Sleepify zaten kapalıydı.' }
     $p = Start-Hidden 'powershell.exe' ('-NoLogo -NoProfile -ExecutionPolicy Bypass -File "{0}" -Restore -Quiet' -f $Script:Engine)
-    if (-not $p) { return '(test modu: geri yükleme çalıştırılmadı)' }
-    if (-not $p.WaitForExit($waitSec * 1000)) { return 'Geri yükleme hâlâ sürüyor.' }
+    if ($p) { [void]$p.WaitForExit($waitSec * 1000) } else { return '(test modu: geri yükleme çalıştırılmadı)' }
     return 'Güç ayarları geri yüklendi.'
 }
 function Wake-Display {
@@ -591,14 +585,14 @@ function Wake-Display {
     try {
         Add-Type -Namespace SleepifyNative -Name Win -ErrorAction SilentlyContinue -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, UIntPtr e);
-[DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+[DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
 [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);
 '@
-        [void][SleepifyNative.Win]::PostMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr](-1))
+        [void][SleepifyNative.Win]::SendMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr](-1))
         [SleepifyNative.Win]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero)
         [SleepifyNative.Win]::mouse_event(1, -1, 0, 0, [UIntPtr]::Zero)
-        [void][SleepifyNative.Win]::SetThreadExecutionState([uint32]2147483650)
-        [void][SleepifyNative.Win]::SetThreadExecutionState([uint32]2147483648)
+        [void][SleepifyNative.Win]::SetThreadExecutionState(0x80000002)
+        [void][SleepifyNative.Win]::SetThreadExecutionState(0x80000000)
     }
     catch { Write-ServerLog ('Ekran uyandırma hatası: ' + $_.Exception.Message) }
 }
@@ -737,8 +731,7 @@ function Test-Auth($ctx) {
     if ($h -and $h.StartsWith('Bearer ')) {
         $t = $h.Substring(7)
         if ($Script:Tokens.ContainsKey($t)) {
-            $s = $Script:Tokens[$t]
-            if ($s.exp -gt (Get-Date) -and $s.pin -ceq [string](Get-PhoneConfig)['PinHash']) { return $true }
+            if ($Script:Tokens[$t] -gt (Get-Date)) { return $true }
             $Script:Tokens.Remove($t)
         }
     }
@@ -829,7 +822,7 @@ function Handle-Request($ctx) {
         if ($null -eq $b -or -not $b.pin) { Send-Json $ctx 400 @{ error = 'PIN gerekli.' }; return }
         $r = Test-PinLockout $ip ([string]$b.pin)
         if (-not $r.ok) { Send-Json $ctx $r.code @{ error = $r.message }; return }
-        $tok = New-Token; $Script:Tokens[$tok] = @{ exp = (Get-Date).AddHours(12); pin = [string](Get-PhoneConfig)['PinHash'] }
+        $tok = New-Token; $Script:Tokens[$tok] = (Get-Date).AddHours(12)
         Write-PhoneAction ("Telefon girişi: $ip")
         Send-Json $ctx 200 @{ token = $tok; expiresInSec = 43200 }
         return

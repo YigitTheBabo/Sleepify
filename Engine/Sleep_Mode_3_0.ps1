@@ -665,7 +665,7 @@ if (-not (Test-Admin)) {
     foreach ($key in $PSBoundParameters.Keys) {
         $val = $PSBoundParameters[$key]
         if ($val -is [switch]) { if ($val.IsPresent) { $argList += "-$key" } }
-        else { $argList += "-$key"; $argList += ('"{0}"' -f $val) }
+        else { $argList += "-$key"; $argList += "$val" }
     }
     try {
         Start-Process -FilePath 'powershell.exe' -ArgumentList $argList -Verb RunAs | Out-Null
@@ -886,7 +886,7 @@ try {
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoLogo -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -Restore -Quiet' -f $Script:InstalledScript)
     $trigger = New-ScheduledTaskTrigger -AtStartup
     $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
-    $tsettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    $tsettings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -StartWhenAvailable
     Register-ScheduledTask -TaskName $Script:TaskName -Action $action -Trigger $trigger -Principal $principal -Settings $tsettings -Force | Out-Null
     Say '  Yeniden başlatma güvenliği: otomatik geri yükleme görevi kaydedildi.' Gray
 }
@@ -925,6 +925,14 @@ try {
     )
     if (-not $KeepBoost) {
         $items += @{ Label = 'İşlemci turbo/boost (0=kapalı)'; Sub = $PS; Set = 'be337238-0d82-4146-a960-4f3749d470c7'; Value = 0 }
+    }
+    # Sleepify maksimum tasarruf (işlemci %30 + EPP 100): ek kısıtlamalar
+    if ($CpuMaxPercent -le 30 -and $EppPercent -ge 100) {
+        $items += @{ Label = 'P-çekirdek en yüksek durumu (%)'; Sub = $PS; Set = 'bc5038f7-23e0-4960-96da-33abaf5935ed'; Value = 30 }
+        $items += @{ Label = 'Etkin çekirdek üst sınırı (%)'; Sub = $PS; Set = 'ea062031-0e34-4ff1-9b6d-eb1059334028'; Value = 50 }
+        $items += @{ Label = 'Soğutma ilkesi (0=pasif)'; Sub = $PS; Set = '94d3a615-a899-4ac5-ae2b-e4d8f634367f'; Value = 0 }
+        $items += @{ Label = 'PCI Express güç tasarrufu (2=maks.)'; Sub = '501a4d13-42af-4429-9fd1-a8218c268e20'; Set = 'ee12f906-d277-404b-b6da-e5fa1a576df5'; Value = 2 }
+        $items += @{ Label = 'Ekran parlaklığı (%)'; Sub = '7516b95f-f776-4464-8c53-06167f40cc99'; Set = 'aded5e82-b909-4619-9949-f5d71dac0bcb'; Value = 5 }
     }
     if ((-not $KeepLidAction) -and $caps -and $caps.Lid) {
         $items += @{ Label = 'Kapak kapanınca (0=hiçbir şey yapma)'; Sub = '4f971e89-eebd-4455-a8de-9e59040e7347'; Set = '5ca83367-6e45-459f-a27b-476b1d01c936'; Value = 0 }

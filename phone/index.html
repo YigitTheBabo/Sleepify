@@ -79,7 +79,7 @@ svg text{fill:var(--sub);font-size:10px}
   <img src="/icon-192.png" alt="">
   <h2>Sleepify</h2>
   <div class="sub">Bilgisayarındaki indirmeleri izle ve kontrol et.<br>Devam etmek için PIN'ini gir.</div>
-  <input id="pin" class="pin" type="password" autocomplete="current-password" placeholder="PIN">
+  <input id="pin" class="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN">
   <div id="loginErr" class="err"></div>
   <button class="btn primary" id="loginBtn" style="text-align:center">Giriş yap</button>
 </div>
@@ -107,7 +107,7 @@ svg text{fill:var(--sub);font-size:10px}
 <div id="modal"><div class="sheet">
   <div class="big" id="mTitle"></div>
   <p id="mText" class="sub"></p>
-  <input id="mPin" class="pin hidden" type="password" placeholder="PIN">
+  <input id="mPin" class="pin hidden" type="password" inputmode="numeric" placeholder="PIN">
   <div id="mErr" class="err"></div>
   <div class="acts"><button class="btn" id="mNo" style="text-align:center">Vazgeç</button><button class="btn danger" id="mYes" style="text-align:center">Onayla</button></div>
 </div></div>
@@ -147,7 +147,7 @@ function logout(){TOKEN='';localStorage.removeItem('sl_token');clearInterval(tim
 
 /* ---- giriş */
 function doLogin(){
-  var pin=$('#pin').value;if(!pin)return;
+  var pin=$('#pin').value.trim();if(!pin)return;
   $('#loginBtn').disabled=true;$('#loginErr').textContent='';
   fetch('/api/login',{method:'POST',body:JSON.stringify({pin:pin})}).then(function(r){return r.json()}).then(function(j){
     $('#loginBtn').disabled=false;
@@ -290,8 +290,7 @@ function ask(title,text,cmd){
 }
 $('#mNo').onclick=function(){$('#modal').style.display='none';pending=null};
 $('#mYes').onclick=function(){
-  if(busy)return;
-  var pin=$('#mPin').value;if(!pin){$('#mErr').textContent='PIN gerekli.';return}
+  var pin=$('#mPin').value.trim();if(!pin){$('#mErr').textContent='PIN gerekli.';return}
   $('#mErr').textContent='';var cmd=pending;
   busy=true;api('/api/cmd',{cmd:cmd,pin:pin}).then(function(j){
     busy=false;

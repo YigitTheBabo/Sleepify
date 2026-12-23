@@ -2,7 +2,7 @@
 <#
     Sleepify - Sleep Mode 3.0 için arayüz (WPF)
     Bu dosya yalnızca arayüzdür; asıl işi Engine\Sleep_Mode_3_0.ps1 yapar.
-    Başlatmak için Sleepify.cmd dosyasına çift tıkla.
+    Başlatmak için Sleepify.vbs dosyasına çift tıkla.
 #>
 $ErrorActionPreference = 'Stop'
 if ($SleepifyDir) { $Script:AppDir = $SleepifyDir; $Script:SelfPath = Join-Path $SleepifyDir 'Sleepify.ps1'; $Script:InExe = $true }
@@ -77,30 +77,10 @@ try {
 }
 catch { }
 
-function Get-SettingsStamp {
-    if (Test-Path -LiteralPath $Script:SettingsFile) { return (Get-Item -LiteralPath $Script:SettingsFile).LastWriteTimeUtc }
-    return [datetime]::MinValue
-}
-$Script:SettingsStamp = Get-SettingsStamp
-# Telefon sunucusu ayar dosyasını değiştirdiyse yeniden oku (eski değerlerle üzerine yazılmasın)
-function Sync-Settings {
-    try {
-        $stamp = Get-SettingsStamp
-        if ($stamp -eq $Script:SettingsStamp) { return }
-        $j = Get-Content -Raw -LiteralPath $Script:SettingsFile -Encoding UTF8 | ConvertFrom-Json
-        if (-not $j) { return }
-        foreach ($k in @($Script:Defaults.Keys)) { if ($null -ne $j.$k) { $Script:Cfg[$k] = $j.$k } }
-        $Script:SettingsStamp = $stamp
-        Write-Controls; Update-TrackUi; Refresh-Summary
-    }
-    catch { }
-}
-
 function Save-Settings {
     try {
         if (-not (Test-Path -LiteralPath $Script:DataDir)) { New-Item -ItemType Directory -Path $Script:DataDir -Force | Out-Null }
         ($Script:Cfg | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $Script:SettingsFile -Encoding UTF8
-        $Script:SettingsStamp = Get-SettingsStamp
     }
     catch { }
 }
@@ -584,21 +564,6 @@ $xaml = @'
       <ScrollViewer x:Name="PgPhone" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
         <StackPanel Margin="30,26,30,26">
           <TextBlock Text="Telefon erişimi" Style="{StaticResource H1}"/>
-          <Border Style="{StaticResource Card}" Margin="0,14,0,14">
-            <StackPanel>
-              <TextBlock Text="İndirme takip yöntemi" Style="{StaticResource H2}"/>
-              <WrapPanel>
-                <RadioButton x:Name="RbClassic" GroupName="track" Style="{StaticResource Choice}">
-                  <StackPanel><TextBlock Text="Klasik indirme takibi (varsayılan)" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Desteklenen uygulamaların indirme kayıtlarını okur."/></StackPanel>
-                </RadioButton>
-                <RadioButton x:Name="RbOcr" GroupName="track" Style="{StaticResource Choice}">
-                  <StackPanel><TextBlock Text="OCR indirme takibi" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Seçtiğin pencerede çizdiğin alandaki yüzdeyi 10 saniyede bir okur. Telefona yalnızca sonuç gider, görüntü kaydedilmez."/></StackPanel>
-                </RadioButton>
-              </WrapPanel>
-              <TextBlock x:Name="TxtOcrInfo" Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-              <Button x:Name="BtnOcrArea" Style="{StaticResource Btn}" HorizontalAlignment="Left" Content="Pencereyi ve alanı yeniden seç"/>
-            </StackPanel>
-          </Border>
           <TextBlock Style="{StaticResource Sub}" Margin="0,4,0,20" Text="Telefondan indirmelerini izle ve PC'yi hazır düğmelerle kontrol et. Sunucu arka planda çalışır, bu pencereyi kapatsan da sürer."/>
 
           <Border Style="{StaticResource Card}">
@@ -644,6 +609,22 @@ $xaml = @'
                 <Button x:Name="BtnSavePort" Style="{StaticResource Btn}" Margin="10,0,0,0" Content="Portu kaydet"/>
               </StackPanel>
               <CheckBox x:Name="CkAutoStart" Style="{StaticResource Check}" Margin="0,14,0,0" Content="Windows'a giriş yapınca telefon sunucusunu otomatik başlat"/>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <TextBlock Text="İndirme takip yöntemi" Style="{StaticResource H2}"/>
+              <WrapPanel>
+                <RadioButton x:Name="RbClassic" GroupName="track" Style="{StaticResource Choice}">
+                  <StackPanel><TextBlock Text="Klasik indirme takibi (varsayılan)" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Desteklenen uygulamaların indirme kayıtlarını okur."/></StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="RbOcr" GroupName="track" Style="{StaticResource Choice}">
+                  <StackPanel><TextBlock Text="OCR indirme takibi" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Style="{StaticResource Sub}" FontSize="12" TextWrapping="Wrap" Text="Seçtiğin pencerede çizdiğin alandaki yüzdeyi 10 saniyede bir okur. Telefona yalnızca sonuç gider, görüntü kaydedilmez."/></StackPanel>
+                </RadioButton>
+              </WrapPanel>
+              <TextBlock x:Name="TxtOcrInfo" Style="{StaticResource Sub}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+              <Button x:Name="BtnOcrArea" Style="{StaticResource Btn}" HorizontalAlignment="Left" Content="Pencereyi ve alanı yeniden seç"/>
             </StackPanel>
           </Border>
 
@@ -814,7 +795,7 @@ function Set-Theme([string]$name) {
 $Win.Add_SourceInitialized({ Set-Theme $Script:Cfg['Theme'] })
 $BtnTheme.Add_Click({
         $n = $(if ($Script:Cfg['Theme'] -eq 'Dark') { 'Light' } else { 'Dark' })
-        Sync-Settings; Set-Theme $n; Save-Settings
+        Set-Theme $n; Save-Settings
     })
 
 # ------------------------------------------------------------------------------
@@ -908,7 +889,7 @@ function Set-Preset($d, $c, $e, $boostOff) {
     Read-Controls; Save-Settings; Refresh-Summary
 }
 $PrBalanced.Add_Click({ Set-Preset 1 70 75 $true })
-$PrSaver.Add_Click({ Set-Preset 1 50 90 $true })
+$PrSaver.Add_Click({ $SwLimit.IsChecked = $true; Set-Preset 1 30 100 $true })
 $PrFast.Add_Click({ Set-Preset 1 100 50 $false })
 
 $BtnAll.Add_Click({ foreach ($c in $Script:KnownChecks.Values) { $c.IsChecked = $true }; Read-Controls; Save-Settings })
@@ -932,10 +913,9 @@ $BtnScan.Add_Click({
             $cb.IsChecked = ($cur -contains $nm)
             $cb.Add_Click({
                     $list = New-Object System.Collections.Generic.List[string]
+                    foreach ($x in @(([string]$TbExtra.Text) -split '[,;]' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) { if (-not $list.Contains($x)) { $list.Add($x) } }
                     $tag = [string]$this.Tag
-                    # Elle yazılan "Ad" / "ad.exe" biçimleri de aynı uygulama sayılır
-                    foreach ($x in @(([string]$TbExtra.Text) -split '[,;]' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) { if (($x.ToLowerInvariant() -replace '\.exe$', '') -ne $tag -and -not $list.Contains($x)) { $list.Add($x) } }
-                    if ($this.IsChecked) { $list.Add($tag) }
+                    if ($this.IsChecked) { if (-not $list.Contains($tag)) { $list.Add($tag) } } else { [void]$list.Remove($tag) }
                     $TbExtra.Text = ($list -join ',')
                 })
             [void]$WpRunning.Children.Add($cb)
@@ -1034,7 +1014,6 @@ function Stop-Sleepify {
 
 $BtnToggle.Add_Click({
         if ($Script:Mode -eq 'Off') {
-            Sync-Settings
             if ($Script:Cfg['TrackMethod'] -eq 'Ocr' -and -not (Get-OcrConfig)) { Show-Msg 'OCR takibi seçili ama pencere ve alan seçilmemiş. Önce Telefon erişimi sayfasından seç.' 'Warning'; return }
             $msg = 'Sleepify başlatılıyor: ekran kısa süre içinde kapanacak ve otomatik uyku engellenecek.'
             if (-not $Script:Cfg['DarkScreen']) { $msg = 'Sleepify başlatılıyor: ekran açık kalacak, otomatik uyku engellenecek.' }
@@ -1101,7 +1080,7 @@ function Get-LocalAddresses([int]$port) {
 function Update-PhoneUi {
     $c = Get-PhoneConfig
     $srv = Get-ServerPid
-    $starting = ($Script:PhoneStartAt -and ((Get-Date) - $Script:PhoneStartAt).TotalSeconds -lt 25)
+    $starting = ($Script:PhoneStartAt -and ((Get-Date) - $Script:PhoneStartAt).TotalSeconds -lt 10)
     if ($srv) { $SwPhone.IsChecked = $true; $TxtPhoneState.Text = ('Çalışıyor  ·  port {0}' -f $c['Port']); $Script:PhoneStartAt = $null }
     elseif ($starting) { $SwPhone.IsChecked = $true; $TxtPhoneState.Text = 'Başlatılıyor...' }
     else {
@@ -1184,10 +1163,7 @@ $CkAutoStart.Add_Click({
             }
             else { Unregister-ScheduledTask -TaskName 'SleepifyPhoneServer' -Confirm:$false -ErrorAction SilentlyContinue }
         }
-        catch {
-            $c['AutoStart'] = -not $c['AutoStart']; Save-PhoneConfig $c; $CkAutoStart.IsChecked = $c['AutoStart']
-            Show-Msg ('Otomatik başlatma ayarlanamadı: ' + $_.Exception.Message) 'Error'
-        }
+        catch { Show-Msg ('Otomatik başlatma ayarlanamadı: ' + $_.Exception.Message) 'Error' }
     })
 $BtnCopyAddr.Add_Click({
         $first = ($TxtAddrs.Text -split "`r?`n")[0] -replace '\s{2,}.*$', ''
@@ -1195,7 +1171,7 @@ $BtnCopyAddr.Add_Click({
     })
 $phoneTimer = New-Object Windows.Threading.DispatcherTimer
 $phoneTimer.Interval = [TimeSpan]::FromSeconds(3)
-$phoneTimer.Add_Tick({ Sync-Settings; if ($PgPhone.Visibility -eq 'Visible' -or $Script:PhoneStartAt) { Update-PhoneUi } })
+$phoneTimer.Add_Tick({ if ($PgPhone.Visibility -eq 'Visible' -or $Script:PhoneStartAt) { Update-PhoneUi } })
 
 $BtnOpenLog.Add_Click({
         if (-not (Test-Path -LiteralPath $Script:EngineDir)) { New-Item -ItemType Directory -Path $Script:EngineDir -Force | Out-Null }
@@ -1347,7 +1323,7 @@ $timer.Add_Tick({
                 if ($st) { $Script:Mode = 'On'; $Script:StartedAt = $null; Set-StatusVisual }   # dışarıdan başlatılmış / pencere yeniden açılmış
             }
             'Starting' {
-                if ($st -and (@($st.Changes).Count -gt 0 -or ((Get-Date) - $Script:StartedAt).TotalSeconds -gt 30)) { $Script:Mode = 'On'; Set-StatusVisual }
+                if ($st -and @($st.Changes).Count -gt 0) { $Script:Mode = 'On'; Set-StatusVisual }
                 elseif ($Script:StartProc -and $Script:StartProc.HasExited -and -not $st) {
                     $Script:Mode = 'Off'; Set-StatusVisual
                     $TxtDetail.Text = 'Başlatılamadı. Aşağıdaki kayda ve Bilgilendirme > Kayıt klasörünü aç bölümüne bak.'
@@ -1383,7 +1359,7 @@ $timer.Add_Tick({
         }
     })
 
-$Win.Add_Closing({ Sync-Settings; Read-Controls; Save-Settings; try { $Script:Mutex.ReleaseMutex() } catch { } })
+$Win.Add_Closing({ Read-Controls; Save-Settings; try { $Script:Mutex.ReleaseMutex() } catch { } })
 
 Write-Controls
 Write-PhoneControls
