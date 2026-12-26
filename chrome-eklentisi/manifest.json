@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Sleepify indirme yüzdesi",
+  "version": "1.0",
+  "description": "Süren indirmelerin boyutunu yalnızca bu bilgisayardaki Sleepify'a bildirir.",
+  "permissions": ["downloads", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "incognito": "spanning"
+}

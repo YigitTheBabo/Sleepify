@@ -30,7 +30,7 @@ Telefonda: Ana sayfa (durum), Indirmeler (ilerleme/hiz/tahmini kalan sure), Kont
 Kontrol: Sleepify'i baslat/durdur, "Bilgisayari ac" (indirmelere dokunmadan normal moda don),
 "Indirmeleri durdur ve normal moda don", "Indirmeleri durdur ve bilgisayari kapat" (60 sn, iptal edilebilir).
 Indirme ilerlemesi: Steam, qBittorrent (Web Arayuzu acik olmali), Epic (tahmini), Xbox/Microsoft Store
-(toplam), tarayici indirmeleri (yuzde yok). Okunamayan uygulamalar icin sadece "calisiyor" notu gorunur.
+(toplam), tarayici indirmeleri (Chrome, Edge, Brave, Opera, Vivaldi, Yandex, Firefox: yuzdeli; gizli sekme haric). Okunamayan uygulamalar icin sadece "calisiyor" notu gorunur.
 Sunucu sorunlari: Telefon_Sunucu_Hata_Ayiklama.cmd veya %ProgramData%\Sleepify\server.log
 Dikkat: Ayni agda trafik sifrelenmez (http). Herkese acik Wi-Fi'de kullanma. PC kapaliysa/uykudaysa ulasilamaz.
 Boyut: yaklasik 250 KB. Kurulum yok; silmek icin once telefon erisimini kapat, sonra klasoru sil.
@@ -41,5 +41,3 @@ ilerleyen guncellemelerde duzeltilecektir.
 ## 1.2
 - OCR indirme takibi: Telefon erisimi sayfasindan sec, pencereyi ve yuzde alanini ciz. 10 saniyede bir okunur, goruntu kaydedilmez.
 - Davranis: "Sleepify acikken ekrani karart" secenegi. OCR takibinde ekran acik kalir (daha fazla elektrik harcayabilir).
-
-[Sleepify 1.2 indir](https://github.com/YigitTheBabo/Sleepify/raw/refs/heads/main/Sleepify1.2.zip)

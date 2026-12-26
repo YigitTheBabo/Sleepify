@@ -353,6 +353,150 @@ function Get-DoDownloads {
     return $Script:DoCache.items
 }
 
+# ---- Tarayıcıların toplam boyut kayıtları (yüzde için)
+# Yarım dosyada toplam boyut yazmaz. Chromium tabanlılar bunu "History" veritabanında, Firefox "downloads.json" içinde tutar.
+$Script:SqliteLib = 'winsqlite3'            # Windows 10/11 ile birlikte gelir
+$Script:SizeMap = @{}                       # yarım dosya yolu -> @{ total; name }
+$Script:SizeTry = @{}                       # yarım dosya yolu -> @{ n; at }
+$Script:PartSeen = @{}                      # yarım dosya yolu -> @{ len; at }
+
+function Get-ChromiumProfileDirs {
+    $roots = @()
+    if ($env:LOCALAPPDATA) {
+        foreach ($r in 'Google\Chrome', 'Google\Chrome Beta', 'Google\Chrome Dev', 'Google\Chrome SxS', 'Microsoft\Edge', 'Microsoft\Edge Beta', 'Microsoft\Edge Dev', 'BraveSoftware\Brave-Browser', 'Vivaldi', 'Yandex\YandexBrowser', 'Chromium') {
+            $roots += (Join-Path $env:LOCALAPPDATA ($r + '\User Data'))
+        }
+    }
+    if ($env:APPDATA) {
+        $roots += (Join-Path $env:APPDATA 'Opera Software\Opera Stable')
+        $roots += (Join-Path $env:APPDATA 'Opera Software\Opera GX Stable')
+    }
+    foreach ($r in $roots) {
+        if (-not (Test-Path -LiteralPath $r)) { continue }
+        if (Test-Path -LiteralPath (Join-Path $r 'History')) { $r }     # Opera: profil kökün kendisi olabilir
+        foreach ($s in @(Get-ChildItem -LiteralPath $r -Directory -ErrorAction SilentlyContinue)) {
+            if (Test-Path -LiteralPath (Join-Path $s.FullName 'History')) { $s.FullName }
+        }
+    }
+}
+function Get-FirefoxProfileDirs {
+    if (-not $env:APPDATA) { return }
+    foreach ($r in 'Mozilla\Firefox\Profiles', 'Waterfox\Profiles', 'librewolf\Profiles', 'zen\Profiles') {
+        $p = Join-Path $env:APPDATA $r
+        if (Test-Path -LiteralPath $p) { foreach ($s in @(Get-ChildItem -LiteralPath $p -Directory -ErrorAction SilentlyContinue)) { $s.FullName } }
+    }
+}
+# Tarayıcı dosyayı açık tutarken de okunabilsin
+function Copy-SharedFile([string]$src, [string]$dst) {
+    $in = [IO.File]::Open($src, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]'ReadWrite, Delete'))
+    try {
+        $o = [IO.File]::Create($dst)
+        try { $in.CopyTo($o) } finally { $o.Dispose() }
+    }
+    finally { $in.Dispose() }
+}
+function Initialize-Sqlite {
+    if ('SleepifySqlite' -as [type]) { return }
+    $code = @"
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class SleepifySqlite {
+    const string L = "$($Script:SqliteLib)";
+    [DllImport(L)] static extern int sqlite3_open_v2(byte[] file, out IntPtr db, int flags, IntPtr vfs);
+    [DllImport(L)] static extern int sqlite3_prepare_v2(IntPtr db, byte[] sql, int n, out IntPtr st, IntPtr tail);
+    [DllImport(L)] static extern int sqlite3_step(IntPtr st);
+    [DllImport(L)] static extern IntPtr sqlite3_column_text(IntPtr st, int i);
+    [DllImport(L)] static extern int sqlite3_column_bytes(IntPtr st, int i);
+    [DllImport(L)] static extern int sqlite3_finalize(IntPtr st);
+    [DllImport(L)] static extern int sqlite3_close(IntPtr db);
+    static byte[] Z(string s) { return Encoding.UTF8.GetBytes(s + "\0"); }
+    static string Col(IntPtr st, int i) {
+        IntPtr p = sqlite3_column_text(st, i);
+        if (p == IntPtr.Zero) return "";
+        byte[] b = new byte[sqlite3_column_bytes(st, i)];
+        Marshal.Copy(p, b, 0, b.Length);
+        return Encoding.UTF8.GetString(b);
+    }
+    public static List<string[]> Query(string file, string sql, int cols) {
+        var rows = new List<string[]>();
+        IntPtr db = IntPtr.Zero, st = IntPtr.Zero;
+        try {
+            if (sqlite3_open_v2(Z(file), out db, 2, IntPtr.Zero) != 0) return rows;
+            if (sqlite3_prepare_v2(db, Z(sql), -1, out st, IntPtr.Zero) != 0) return rows;
+            while (sqlite3_step(st) == 100) {
+                var r = new string[cols];
+                for (int i = 0; i < cols; i++) r[i] = Col(st, i);
+                rows.Add(r);
+            }
+        }
+        finally {
+            if (st != IntPtr.Zero) sqlite3_finalize(st);
+            if (db != IntPtr.Zero) sqlite3_close(db);
+        }
+        return rows;
+    }
+}
+"@
+    Add-Type -TypeDefinition $code
+}
+function Read-ChromiumSizes([string]$profileDir) {
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('slp_' + [Guid]::NewGuid().ToString('N'))
+    try {
+        [void][IO.Directory]::CreateDirectory($tmp)
+        foreach ($n in 'History', 'History-journal', 'History-wal') {
+            $src = Join-Path $profileDir $n
+            if (Test-Path -LiteralPath $src) { Copy-SharedFile $src (Join-Path $tmp $n) }
+        }
+        Initialize-Sqlite
+        # state: 1 = tamamlandı, 2 = iptal
+        $sql = 'SELECT current_path, target_path, total_bytes FROM downloads WHERE total_bytes > 0 AND state NOT IN (1,2) ORDER BY id'
+        foreach ($r in [SleepifySqlite]::Query((Join-Path $tmp 'History'), $sql, 3)) {
+            $name = ''; if ($r[1]) { $name = [IO.Path]::GetFileName($r[1]) }
+            if ($r[0]) { $Script:SizeMap[$r[0].ToLowerInvariant()] = @{ total = [int64]$r[2]; name = $name } }
+        }
+    }
+    catch { Write-ServerLog ('Tarayıcı geçmişi okunamadı: ' + $_.Exception.Message) }
+    finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+}
+function Read-FirefoxSizes {
+    foreach ($prof in @(Get-FirefoxProfileDirs)) {
+        $file = Join-Path $prof 'downloads.json'
+        if (-not (Test-Path -LiteralPath $file)) { continue }
+        try {
+            $j = Get-Content -Raw -LiteralPath $file -Encoding UTF8 | ConvertFrom-Json
+            foreach ($e in @($j.list)) {
+                $part = [string]$e.target.partFilePath
+                if ($part -and $e.totalBytes -gt 0) {
+                    $Script:SizeMap[$part.ToLowerInvariant()] = @{ total = [int64]$e.totalBytes; name = [IO.Path]::GetFileName([string]$e.target.path) }
+                }
+            }
+        }
+        catch { }                                   # dosya o an yazılıyor olabilir, sonraki turda okunur
+    }
+}
+# Toplamı henüz bilinmeyen yarım dosyalar için kayıtları oku (geçmiş kopyalamak pahalı, bu yüzden seyrek)
+function Update-SizeMap([string[]]$paths) {
+    $now = [DateTime]::UtcNow
+    $chromium = $false; $firefox = $false
+    foreach ($p in $paths) {
+        $key = $p.ToLowerInvariant()
+        if ($Script:SizeMap.ContainsKey($key)) { continue }
+        if ($key.EndsWith('.part')) { $firefox = $true; continue }
+        if (-not ($key.EndsWith('.crdownload') -or $key.EndsWith('.opdownload'))) { continue }
+        $t = $Script:SizeTry[$key]
+        if (-not $t) { $t = @{ n = 0; at = [DateTime]::MinValue } }
+        $wait = 5; if ($t.n -ge 6) { $wait = 60 }
+        if (($now - $t.at).TotalSeconds -ge $wait) {
+            $chromium = $true
+            $Script:SizeTry[$key] = @{ n = $t.n + 1; at = $now }
+        }
+    }
+    if ($firefox) { Read-FirefoxSizes }
+    if ($chromium) { foreach ($prof in @(Get-ChromiumProfileDirs)) { Read-ChromiumSizes $prof } }
+}
+
 # ---- Tarayıcı ve diğer indiricilerin yarım dosyaları (.crdownload, .part ...)
 $Script:PartExt = @{ 'crdownload' = 'Chrome / Edge / Brave'; 'opdownload' = 'Opera'; 'part' = 'Firefox / diğer'; '!ut' = 'uTorrent'; '!bt' = 'BitTorrent'; 'fdmdownload' = 'Free Download Manager'; '!qB' = 'qBittorrent' }
 function Get-DownloadDirs {
@@ -364,17 +508,7 @@ function Get-DownloadDirs {
     }
     catch { }
     if ($env:USERPROFILE) { $d = Join-Path $env:USERPROFILE 'Downloads'; if (-not $dirs.Contains($d)) { $dirs.Add($d) } }
-    $prefs = @()
-    if ($env:LOCALAPPDATA) {
-        $prefs += (Join-Path $env:LOCALAPPDATA 'Google\Chrome\User Data\Default\Preferences')
-        $prefs += (Join-Path $env:LOCALAPPDATA 'Microsoft\Edge\User Data\Default\Preferences')
-        $prefs += (Join-Path $env:LOCALAPPDATA 'BraveSoftware\Brave-Browser\User Data\Default\Preferences')
-        $prefs += (Join-Path $env:LOCALAPPDATA 'Vivaldi\User Data\Default\Preferences')
-    }
-    if ($env:APPDATA) {
-        $prefs += (Join-Path $env:APPDATA 'Opera Software\Opera Stable\Preferences')
-        $prefs += (Join-Path $env:APPDATA 'Opera Software\Opera GX Stable\Preferences')
-    }
+    $prefs = @(Get-ChromiumProfileDirs | ForEach-Object { Join-Path $_ 'Preferences' })
     foreach ($p in $prefs) {
         try {
             if (Test-Path -LiteralPath $p) {
@@ -385,30 +519,107 @@ function Get-DownloadDirs {
         }
         catch { }
     }
+    # Firefox'ta farklı klasöre inen dosyalar
+    foreach ($prof in @(Get-FirefoxProfileDirs)) {
+        try {
+            $f = Join-Path $prof 'downloads.json'
+            if (Test-Path -LiteralPath $f) {
+                foreach ($e in @((Get-Content -Raw -LiteralPath $f -Encoding UTF8 | ConvertFrom-Json).list)) {
+                    $part = [string]$e.target.partFilePath
+                    if ($part) { $d = [IO.Path]::GetDirectoryName($part); if ($d -and -not $dirs.Contains($d)) { $dirs.Add($d) } }
+                }
+            }
+        }
+        catch { }
+    }
     return $dirs
 }
 function Get-PartFileDownloads {
-    $out = @()
+    $found = @(); $now = [DateTime]::UtcNow
     foreach ($d in (Get-DownloadDirs)) {
         if (-not (Test-Path -LiteralPath $d)) { continue }
         foreach ($ext in $Script:PartExt.Keys) {
             if ($ext -eq '!qB' -and $Script:QbOk) { continue }
             try {
                 foreach ($f in @(Get-ChildItem -LiteralPath $d -Filter ('*.' + $ext) -File -ErrorAction SilentlyContinue)) {
+                    # Windows, açık duran dosyanın boyutunu/tarihini klasör listesinde geç günceller: dosyayı açıp gerçek boyutu oku
+                    $len = [int64]$f.Length
+                    try {
+                        $h = [IO.File]::Open($f.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]'ReadWrite, Delete'))
+                        try { $len = $h.Length } finally { $h.Dispose() }
+                    }
+                    catch { }
                     $age = ([DateTime]::Now - $f.LastWriteTime).TotalSeconds
+                    $seen = $Script:PartSeen[$f.FullName]
+                    if (-not $seen) { $Script:PartSeen[$f.FullName] = @{ len = $len; at = [DateTime]::MinValue } }
+                    elseif ($seen.len -ne $len) { $Script:PartSeen[$f.FullName] = @{ len = $len; at = $now } }
+                    $since = ($now - $Script:PartSeen[$f.FullName].at).TotalSeconds
+                    if ($since -lt $age) { $age = $since }
                     if ($age -gt 600) { continue }
-                    $nm = [IO.Path]::GetFileNameWithoutExtension($f.Name)
-                    if ($age -le 30) { $st = 'downloading' } else { $st = 'stalled' }
-                    $it = New-DlItem ('file:' + $f.FullName) $Script:PartExt[$ext] $nm $st
-                    $it.done = [int64]$f.Length
-                    $it.note = 'Toplam boyutu bu uygulama paylaşmıyor; yüzde ve kalan süre yok'
-                    $out += , $it
+                    $found += , @{ path = $f.FullName; name = [IO.Path]::GetFileNameWithoutExtension($f.Name); ext = $ext; len = $len; age = $age }
                 }
             }
             catch { }
         }
     }
+    # Biten indirmelerin kayıtlarını unut (aynı ad başka boyutla tekrar inebilir)
+    $alive = @{}; foreach ($x in $found) { $alive[$x.path.ToLowerInvariant()] = $true }
+    foreach ($map in $Script:SizeMap, $Script:SizeTry) {
+        foreach ($k in @($map.Keys)) { if (-not $alive.ContainsKey($k)) { $map.Remove($k) } }
+    }
+    if ($found.Count -gt 0) { Update-SizeMap @($found | ForEach-Object { $_.path }) }
+
+    $out = @()
+    foreach ($x in $found) {
+        $st = 'stalled'; if ($x.age -le 30) { $st = 'downloading' }
+        $it = New-DlItem ('file:' + $x.path) $Script:PartExt[$x.ext] $x.name $st
+        $it.done = $x.len
+        $info = $Script:SizeMap[$x.path.ToLowerInvariant()]
+        if ($info -and $info.total -ge $x.len) {
+            $it.total = $info.total
+            if ($info.name) { $it.name = $info.name }     # "Unconfirmed 1234" yerine gerçek dosya adı
+        }
+        else { $it.note = 'Toplam boyut henüz okunamadı (gizli sekme, desteklenmeyen uygulama veya sunucu boyut vermiyor)' }
+        $out += , $it
+    }
     return $out
+}
+
+# ---- Tarayıcı eklentisinden gelen canlı bilgi (chrome-eklentisi klasörü)
+$Script:Ext = @{}                           # tarayıcı profili -> @{ at; items }
+function Get-ExtDownloads {
+    foreach ($k in @($Script:Ext.Keys)) {
+        if (([DateTime]::UtcNow - $Script:Ext[$k].at).TotalSeconds -gt 45) { $Script:Ext.Remove($k) }
+    }
+    # Aynı indirme (ad + boyut) birden fazla kayıttan gelirse yalnızca en yeni bildirim kullanılır
+    $seen = @{}
+    foreach ($k in @($Script:Ext.Keys | Sort-Object { $Script:Ext[$_].at } -Descending)) {
+        foreach ($d in $Script:Ext[$k].items) {
+            $same = '{0}|{1}' -f $d.name, $d.total
+            if ($seen.ContainsKey($same) -and $seen[$same] -ne $k) { continue }
+            $seen[$same] = $k
+            $st = 'downloading'; if ($d.paused) { $st = 'paused' }
+            $name = [string]$d.name; if (-not $name) { $name = 'İndirme' }
+            $it = New-DlItem ('ext:' + $k + ':' + $d.id) 'Tarayıcı' $name $st
+            $it.done = [int64]$d.done
+            if ($d.total -gt 0) { $it.total = [int64]$d.total }
+            else { $it.note = 'Site dosya boyutunu bildirmiyor; yüzde yok' }
+            $it
+        }
+    }
+}
+# Eklentinin bildirdiği indirme, yarım dosyadan okunanla iki kez görünmesin
+function Remove-ExtDuplicates($items) {
+    $list = New-Object System.Collections.ArrayList
+    foreach ($i in $items) { [void]$list.Add($i) }
+    foreach ($e in @($items | Where-Object { ([string]$_.id).StartsWith('ext:') })) {
+        $twin = $list | Where-Object { ([string]$_.id) -match '^file:.*\.(crdownload|opdownload)$' } |
+            Sort-Object { [Math]::Abs([double]$_.done - [double]$e.done) } | Select-Object -First 1
+        if ($twin) { $list.Remove($twin) }
+    }
+    # Aynı adlı yarım dosya kartı kaldıysa onu da gizle
+    $names = @($items | Where-Object { ([string]$_.id).StartsWith('ext:') } | ForEach-Object { [string]$_.name })
+    return @($list.ToArray() | Where-Object { -not (([string]$_.id).StartsWith('file:') -and $names -contains [string]$_.name) })
 }
 
 # ---- Okunamayan uygulamalar: yalnızca ağ etkinliği varken "çalışıyor" notu
@@ -510,7 +721,7 @@ function Get-OcrItem {
 function Get-AllDownloads {
     if ((Get-SleepifySettings)['TrackMethod'] -eq 'Ocr') { return @(Get-OcrItem) }
     $items = @()
-    foreach ($fn in 'Get-SteamDownloads', 'Get-QbDownloads', 'Get-EpicDownloads', 'Get-XboxGamesDownloads', 'Get-DoDownloads', 'Get-PartFileDownloads') {
+    foreach ($fn in 'Get-SteamDownloads', 'Get-QbDownloads', 'Get-EpicDownloads', 'Get-XboxGamesDownloads', 'Get-DoDownloads', 'Get-PartFileDownloads', 'Get-ExtDownloads') {
         $sw = [Diagnostics.Stopwatch]::StartNew()
         try { $items += @(& $fn) } catch { Write-ServerLog ("$fn hata: " + $_.Exception.Message) }
         if ($sw.ElapsedMilliseconds -gt 1500 -and ([DateTime]::UtcNow - $Script:SlowLogAt).TotalSeconds -gt 60) {
@@ -521,7 +732,7 @@ function Get-AllDownloads {
     # Aynı kimlikli indirme yalnızca bir kez gösterilsin
     $uniq = @{}; $dedup = @()
     foreach ($i in $items) { if (-not $uniq.ContainsKey([string]$i.id)) { $uniq[[string]$i.id] = $true; $dedup += , $i } }
-    $items = $dedup
+    $items = @(Remove-ExtDuplicates $dedup)
     $items = @(Update-Items $items)
     $have = @($items | ForEach-Object { $_.app })
     $activeRead = @($items | Where-Object { $_.state -eq 'downloading' -or $_.state -eq 'staging' })
@@ -806,6 +1017,7 @@ function Get-StaticFile([string]$path) {
     return $null
 }
 function Handle-Request($ctx) {
+    $prevRequest = $Script:LastRequest
     $Script:LastRequest = Get-Date
     $req = $ctx.Request; $path = $req.Url.AbsolutePath; $m = $req.HttpMethod
     $ip = $req.RemoteEndPoint.Address.ToString()
@@ -816,6 +1028,19 @@ function Handle-Request($ctx) {
             $fp = Join-Path $Script:PhoneDir $sf[0]
             if (Test-Path -LiteralPath $fp) { Send-Response $ctx 200 $sf[1] ([IO.File]::ReadAllBytes($fp)); return }
         }
+    }
+    if ($path -eq '/api/ext' -and $m -eq 'POST') {
+        # Yalnızca bu bilgisayardaki tarayıcı eklentisi (web sayfaları Origin değerini taklit edemez)
+        $origin = [string]$req.Headers['Origin']
+        if (-not [Net.IPAddress]::IsLoopback($req.RemoteEndPoint.Address) -or $origin -notmatch '^chrome-extension://') { Send-Json $ctx 403 @{ error = 'İzin yok.' }; return }
+        if ($req.ContentLength64 -lt 0 -or $req.ContentLength64 -gt 65536) { Send-Json $ctx 400 @{ error = 'Geçersiz istek.' }; return }
+        $sr = New-Object IO.StreamReader($req.InputStream, [Text.Encoding]::UTF8)
+        try { $b = ConvertFrom-Json $sr.ReadToEnd() } finally { $sr.Dispose() }
+        if ($b.instance) { $Script:Ext[[string]$b.instance] = @{ at = [DateTime]::UtcNow; items = @($b.items) } }
+        # Eklenti istekleri "telefon bakıyor" sayılmasın
+        $Script:LastRequest = $prevRequest
+        Send-Json $ctx 200 @{ ok = $true }
+        return
     }
     if ($path -eq '/api/login' -and $m -eq 'POST') {
         $b = Read-Body $ctx
