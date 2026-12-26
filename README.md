@@ -42,3 +42,5 @@ ilerleyen guncellemelerde duzeltilecektir.
 - Davranis: "Sleepify acikken ekrani karart" secenegi. OCR takibinde ekran acik kalir (daha fazla elektrik harcayabilir).
 - Eğer chorme kullanıyorsanız uzantılar menüsüne girin sağ üstten geliştirici modunu aç tuşuna tıklayın sol üstten paketlenmemiş öğe yükleye basın ardından
 sleepify klasörünün içine girip chorme eklentisi klasörünü seçin bu sayede web sitesinden chorme tarafından indirilen dosyaların yüzdelerini görebilirsiniz.
+
+[Sleepify 1.2 indir](https://github.com/YigitTheBabo/Sleepify/raw/refs/heads/main/Sleepify1.2.zip)
