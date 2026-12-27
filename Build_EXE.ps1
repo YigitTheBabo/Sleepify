@@ -8,7 +8,7 @@ $code = 0
 
 # Exe'nin icine gomulecek dosyalar
 $files = @(
-    'Sleepify.ps1', 'SleepifyShared.ps1', 'SleepifyOcr.ps1', 'Sleepify_Server.ps1',
+    'Sleepify.ps1', 'SleepifyShared.ps1', 'SleepifyOcr.ps1', 'Sleepify_Server.ps1', 'Sleepify_Bekci.ps1',
     'Engine\Sleep_Mode_3_0.ps1',
     'assets\sleepify.ico',
     'phone\index.html', 'phone\manifest.webmanifest', 'phone\icon-192.png', 'phone\icon-512.png',

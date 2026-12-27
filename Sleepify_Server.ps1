@@ -589,15 +589,8 @@ function Get-PartFileDownloads {
 $Script:Ext = @{}                           # tarayıcı profili -> @{ at; items }
 function Get-ExtDownloads {
     foreach ($k in @($Script:Ext.Keys)) {
-        if (([DateTime]::UtcNow - $Script:Ext[$k].at).TotalSeconds -gt 45) { $Script:Ext.Remove($k) }
-    }
-    # Aynı indirme (ad + boyut) birden fazla kayıttan gelirse yalnızca en yeni bildirim kullanılır
-    $seen = @{}
-    foreach ($k in @($Script:Ext.Keys | Sort-Object { $Script:Ext[$_].at } -Descending)) {
+        if (([DateTime]::UtcNow - $Script:Ext[$k].at).TotalSeconds -gt 45) { $Script:Ext.Remove($k); continue }
         foreach ($d in $Script:Ext[$k].items) {
-            $same = '{0}|{1}' -f $d.name, $d.total
-            if ($seen.ContainsKey($same) -and $seen[$same] -ne $k) { continue }
-            $seen[$same] = $k
             $st = 'downloading'; if ($d.paused) { $st = 'paused' }
             $name = [string]$d.name; if (-not $name) { $name = 'İndirme' }
             $it = New-DlItem ('ext:' + $k + ':' + $d.id) 'Tarayıcı' $name $st
@@ -617,9 +610,7 @@ function Remove-ExtDuplicates($items) {
             Sort-Object { [Math]::Abs([double]$_.done - [double]$e.done) } | Select-Object -First 1
         if ($twin) { $list.Remove($twin) }
     }
-    # Aynı adlı yarım dosya kartı kaldıysa onu da gizle
-    $names = @($items | Where-Object { ([string]$_.id).StartsWith('ext:') } | ForEach-Object { [string]$_.name })
-    return @($list.ToArray() | Where-Object { -not (([string]$_.id).StartsWith('file:') -and $names -contains [string]$_.name) })
+    return $list.ToArray()
 }
 
 # ---- Okunamayan uygulamalar: yalnızca ağ etkinliği varken "çalışıyor" notu
@@ -796,14 +787,14 @@ function Wake-Display {
     try {
         Add-Type -Namespace SleepifyNative -Name Win -ErrorAction SilentlyContinue -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(uint f, int dx, int dy, uint d, UIntPtr e);
-[DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+[DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
 [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);
 '@
-        [void][SleepifyNative.Win]::SendMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr](-1))
+        [void][SleepifyNative.Win]::PostMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr](-1))
         [SleepifyNative.Win]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero)
         [SleepifyNative.Win]::mouse_event(1, -1, 0, 0, [UIntPtr]::Zero)
-        [void][SleepifyNative.Win]::SetThreadExecutionState(0x80000002)
-        [void][SleepifyNative.Win]::SetThreadExecutionState(0x80000000)
+        [void][SleepifyNative.Win]::SetThreadExecutionState([uint32]2147483650)
+        [void][SleepifyNative.Win]::SetThreadExecutionState([uint32]2147483649)
     }
     catch { Write-ServerLog ('Ekran uyandırma hatası: ' + $_.Exception.Message) }
 }
@@ -969,7 +960,7 @@ function Send-Response($ctx, [int]$code, [string]$type, [byte[]]$bytes) {
     $r = $ctx.Response
     $r.StatusCode = $code; $r.ContentType = $type; $r.ContentLength64 = $bytes.Length
     $r.Headers.Add('Cache-Control', 'no-store'); $r.Headers.Add('X-Content-Type-Options', 'nosniff')
-    $r.OutputStream.Write($bytes, 0, $bytes.Length); $r.OutputStream.Close()
+    $r.Close($bytes, $false)   # beklemeden gönder
 }
 function Send-Json($ctx, [int]$code, $obj) {
     $json = ConvertTo-Json -InputObject $obj -Depth 8 -Compress
@@ -1022,6 +1013,12 @@ function Handle-Request($ctx) {
     $req = $ctx.Request; $path = $req.Url.AbsolutePath; $m = $req.HttpMethod
     $ip = $req.RemoteEndPoint.Address.ToString()
 
+    if ($path -eq '/ping' -and $m -eq 'GET') {
+        # Bekçinin yoklaması "telefon bakıyor" sayılmasın
+        $Script:LastRequest = $prevRequest
+        Send-Json $ctx 200 @{ ok = $true }
+        return
+    }
     if ($m -eq 'GET') {
         $sf = Get-StaticFile $path
         if ($sf) {
@@ -1087,15 +1084,27 @@ $listener.Prefixes.Add(('http://{0}:{1}/' -f $bind, $Port))
 try { $listener.Start() }
 catch { Write-ServerLog ('Başlatılamadı (port dolu veya izin yok): ' + $_.Exception.Message); exit 2 }
 Write-ServerLog ("Sunucu başladı: port $Port")
+# Sunucu açıkken PC kendiliğinden uykuya geçmesin (ekran yine kapanabilir)
+try {
+    Add-Type -Namespace SleepifyNative -Name Awake -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
+    [void][SleepifyNative.Awake]::SetThreadExecutionState([uint32]2147483649)
+}
+catch { Write-ServerLog ('Uyku engeli kurulamadı: ' + $_.Exception.Message) }
 Sample-Net
 $ar = $listener.BeginGetContext($null, $null)
+try {
+    $bk = @{ FilePath = (Get-Process -Id $PID).Path; ArgumentList = ('-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f (Join-Path $Script:Dir 'Sleepify_Bekci.ps1')) }
+    if ($Script:OnWindows) { $bk['WindowStyle'] = 'Hidden' }
+    Start-Process @bk
+}
+catch { Write-ServerLog ('Bekçi başlatılamadı: ' + $_.Exception.Message) }
 while ($listener.IsListening) {
     if ($ar.AsyncWaitHandle.WaitOne(1000)) {
-        $ctx = $listener.EndGetContext($ar)
-        try { Handle-Request $ctx }
+        $ctx = $null
+        try { $ctx = $listener.EndGetContext($ar); Handle-Request $ctx }
         catch {
             Write-ServerLog ('İstek hatası: ' + $_.Exception.Message)
-            try { Send-Json $ctx 500 @{ error = 'Sunucu hatası.' } } catch { }
+            if ($ctx) { try { Send-Json $ctx 500 @{ error = 'Sunucu hatası.' } } catch { try { $ctx.Response.Abort() } catch { } } }
         }
         $ar = $listener.BeginGetContext($null, $null)
     }

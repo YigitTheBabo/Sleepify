@@ -117,7 +117,7 @@ svg text{fill:var(--sub);font-size:10px}
 'use strict';
 var $=function(s){return document.querySelector(s)};
 var TOKEN=localStorage.getItem('sl_token')||'';
-var st=null,lastOk=0,tab='home',timer=null,busy=false,actions=[];
+var st=null,lastOk=0,polling=false,resumed=0,tab='home',timer=null,busy=false,actions=[];
 var FIN={None:'Hiçbir şey yapma',Sleep:'Uykuya geç',Hibernate:'Hazırda beklet',Shutdown:'Bilgisayarı kapat'};
 var STATE={downloading:'İndiriyor',staging:'Diske yazıyor',paused:'Duraklatıldı',queued:'Sırada',stalled:'Durağan',running:'Çalışıyor',unknown:'Bilinmiyor'};
 
@@ -135,8 +135,8 @@ setTheme(localStorage.getItem('sl_theme')||(window.matchMedia&&matchMedia('(pref
 $('#themeBtn').onclick=function(){setTheme(document.documentElement.getAttribute('data-theme')==='light'?'dark':'light')};
 
 /* ---- API */
-function api(path,body){
-  var o={headers:{'Authorization':'Bearer '+TOKEN}};
+function api(path,body,signal){
+  var o={headers:{'Authorization':'Bearer '+TOKEN},signal:signal||undefined};
   if(body!==undefined){o.method='POST';o.body=JSON.stringify(body)}
   return fetch(path,o).then(function(r){
     if(r.status===401&&path!=='/api/login'&&!(body&&body.pin)){logout();throw new Error('auth')}
@@ -169,16 +169,20 @@ document.querySelectorAll('nav button').forEach(function(b){b.onclick=function()
 
 /* ---- yoklama */
 function poll(){
-  if(document.hidden)return;
-  api('/api/status').then(function(j){if(j.error)return;st=j;lastOk=Date.now();render()}).catch(function(e){if(e.message!=='auth')render()});
+  if(document.hidden||polling||busy)return;
+  polling=true;
+  var ac=window.AbortController?new AbortController():null;
+  var kill=setTimeout(function(){if(ac)ac.abort()},10000);
+  function done(){clearTimeout(kill);polling=false}
+  api('/api/status',undefined,ac&&ac.signal).then(function(j){done();if(j.error)return;st=j;lastOk=Date.now();render()}).catch(function(e){done();if(e.message!=='auth')render()});
 }
 function start(){
   $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
   poll();clearInterval(timer);timer=setInterval(poll,3000);
 }
-document.addEventListener('visibilitychange',function(){if(!document.hidden)poll()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden){resumed=Date.now();poll()}});
 
-function online(){return st&&(Date.now()-lastOk<12000)}
+function online(){return st&&(busy||Date.now()-Math.max(lastOk,resumed)<30000)}
 
 /* ---- çizim */
 function render(){
