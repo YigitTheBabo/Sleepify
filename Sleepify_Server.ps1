@@ -7,7 +7,7 @@ $Script:OcrFile = Join-Path $Script:Dir 'SleepifyOcr.ps1'
 . ([scriptblock]::Create([IO.File]::ReadAllText($Script:OcrFile, [Text.Encoding]::UTF8)))
 $Script:Engine = Join-Path (Join-Path $Script:Dir 'Engine') 'Sleep_Mode_3_0.ps1'
 $Script:PhoneDir = Join-Path $Script:Dir 'phone'
-$Script:Version = '1.2'
+$Script:Version = '1.3'
 
 function Write-ServerLog([string]$m) {
     try { Add-Content -LiteralPath (Join-Path (Get-SleepifyData) 'server.log') -Value ('{0}  {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) -Encoding UTF8 } catch { }
@@ -873,6 +873,7 @@ function Invoke-Cmd([string]$name, [string]$value) {
         'stop' {
             if (-not $active) { return @{ ok = $false; message = 'Sleepify zaten kapalı.' } }
             $m = Invoke-Restore 25
+            Wake-Display
             Write-PhoneAction 'Sleepify durduruldu ve geri yüklendi'
             return @{ ok = $true; message = $m }
         }
@@ -915,6 +916,11 @@ function Invoke-Cmd([string]$name, [string]$value) {
             Write-PhoneAction ('Profil: ' + $value)
             $m = 'Profil kaydedildi.'; if ($active) { $m = 'Profil kaydedildi. Çalışan oturumu değiştirmez; bir sonraki başlatmada geçerli.' }
             return @{ ok = $true; message = $m }
+        }
+        'restart_server' {
+            $Script:RestartRequested = $true
+            Write-PhoneAction 'Telefon sunucusu yeniden başlatıldı'
+            return @{ ok = $true; message = 'Site yeniden başlatılıyor, birkaç saniye bekle.' }
         }
         default { return @{ ok = $false; message = 'Bilinmeyen komut.' } }
     }
@@ -1007,6 +1013,72 @@ function Get-StaticFile([string]$path) {
     }
     return $null
 }
+# Bilgi menüsündeki kullanım paneli. CIM sınıf adları Windows dilinden bağımsızdır.
+$Script:SysData = [hashtable]::Synchronized(@{ cpu = $null; gpu = $null; mem = $null; memUsed = $null; memTotal = $null; disk = $null; diskUsed = $null; diskTotal = $null; wanted = [int64]0 })
+$Script:SysJob = $null
+# Tek bir arka plan döngüsü: son 15 sn içinde panel istendiyse ölçer, istenmediyse bekler
+$Script:SysProbe = {
+    param($u, $log)
+    $seen = @{}
+    function Note($err) {
+        $t = $err.Exception.Message
+        if (-not $seen[$t]) { $seen[$t] = $true; try { Add-Content -LiteralPath $log -Value ('{0}  Sistem ölçümü: {1}' -f (Get-Date -Format 's'), $t) -Encoding UTF8 } catch { } }
+    }
+    while (-not $u.stop) {
+        if (([DateTime]::UtcNow.Ticks - $u.wanted) -lt 150000000) {
+    try {
+        $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+        $u.memTotal = [int64]$os.TotalVisibleMemorySize * 1024
+        $u.memUsed = $u.memTotal - [int64]$os.FreePhysicalMemory * 1024
+        $u.mem = [int](100 * $u.memUsed / $u.memTotal)
+    }
+    catch { Note $_ }
+    try {
+        $l = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'" -ErrorAction Stop
+        $u.diskTotal = [int64]$l.Size; $u.diskUsed = [int64]$l.Size - [int64]$l.FreeSpace
+    }
+    catch { Note $_ }
+    try {
+        $c = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'" -ErrorAction Stop
+        $u.cpu = [Math]::Min(100, [int]$c.PercentProcessorUtility)
+    }
+    catch {
+        try { $u.cpu = [int](Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop).PercentProcessorTime } catch { Note $_ }
+    }
+    try {
+        $all = @(Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -ErrorAction Stop)
+        $d = $all | Where-Object { $_.Name -like "*$($env:SystemDrive)*" } | Select-Object -First 1
+        if (-not $d) { $d = $all | Where-Object { $_.Name -eq '_Total' } }
+        $u.disk = [int][Math]::Max(0, 100 - [Math]::Min(100, [double]$d.PercentIdleTime))
+    }
+    catch { Note $_ }
+    try {
+        # Görev Yöneticisi gibi: her GPU motorunda işlemlerin toplamı, sonra en yoğun motor
+        $sum = @{}
+        foreach ($g in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter 'UtilizationPercentage > 0' -ErrorAction Stop)) {
+            $k = $g.Name -replace '^pid_\d+_', ''
+            $sum[$k] = [double]$sum[$k] + [double]$g.UtilizationPercentage
+        }
+        $max = 0; foreach ($v in $sum.Values) { if ($v -gt $max) { $max = $v } }
+        $u.gpu = [int][Math]::Min(100, $max)
+    }
+    catch { Note $_ }
+        }
+        Start-Sleep -Seconds 3
+    }
+}
+function Get-SystemUsage {
+    $Script:SysData.wanted = [DateTime]::UtcNow.Ticks
+    if ($Script:SysJob -and $Script:SysJob.handle.IsCompleted) { $Script:SysJob.ps.Dispose(); $Script:SysJob = $null }
+    if ($Script:OnWindows -and -not $Script:SysJob) {
+        $ps = [powershell]::Create()
+        [void]$ps.AddScript($Script:SysProbe.ToString()).AddArgument($Script:SysData).AddArgument((Join-Path (Get-SleepifyData) 'server.log'))
+        $Script:SysJob = @{ ps = $ps; handle = $ps.BeginInvoke() }
+    }
+    $o = $Script:SysData.Clone(); $o.Remove('wanted')
+    return $o
+}
+
 function Handle-Request($ctx) {
     $prevRequest = $Script:LastRequest
     $Script:LastRequest = Get-Date
@@ -1056,6 +1128,7 @@ function Handle-Request($ctx) {
             if ($Script:Cache.time -eq [DateTime]::MinValue -or ((([DateTime]::UtcNow - $Script:Cache.time).TotalSeconds -gt 3) -and $Script:LastRefreshMs -lt 800)) { Refresh-Downloads }
             Send-Json $ctx 200 (Get-StatusObject); return
         }
+        if ($path -eq '/api/system' -and $m -eq 'GET') { Send-Json $ctx 200 (Get-SystemUsage); return }
         if ($path -eq '/api/actions' -and $m -eq 'GET') {
             $lf = Join-Path (Get-SleepifyData) 'phone_actions.log'; $lines = @()
             if (Test-Path -LiteralPath $lf) { $lines = @(Get-Content -LiteralPath $lf -Tail 15 -Encoding UTF8) }
@@ -1078,6 +1151,28 @@ function Handle-Request($ctx) {
 }
 
 # ================================================================ Ana döngü
+# Yeniden başlatmada açık telefon oturumları yeni sürece ortam değişkeniyle devredilir (diske yazılmaz)
+$Script:RestartRequested = $false
+if ($env:SLEEPIFY_SESSIONS) {
+    foreach ($x in ($env:SLEEPIFY_SESSIONS -split ';')) { $p = $x -split '\|'; if ($p.Count -eq 2) { $Script:Tokens[$p[0]] = [datetime]::new([int64]$p[1]) } }
+    Remove-Item Env:SLEEPIFY_SESSIONS
+}
+function Restart-Server {
+    Start-Sleep -Milliseconds 800
+    $listener.Close()
+    try { $Script:Mutex.ReleaseMutex(); $Script:Mutex.Dispose() } catch { }
+    $env:SLEEPIFY_SESSIONS = (@($Script:Tokens.Keys | ForEach-Object { '{0}|{1}' -f $_, $Script:Tokens[$_].Ticks }) -join ';')
+    $a = @{ FilePath = (Get-Process -Id $PID).Path; PassThru = $true; ArgumentList = ('-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f (Join-Path $Script:Dir 'Sleepify_Server.ps1')) }
+    if ($Script:OnWindows) { $a['WindowStyle'] = 'Hidden' }
+    try {
+        $np = Start-Process @a
+        # Bekçi ikinci bir kopya açmasın diye yeni sürecin kimliği hemen yazılır
+        Set-Content -LiteralPath (Join-Path (Get-SleepifyData) 'server.pid') -Value ('{0};{1}' -f $np.Id, $np.StartTime.Ticks) -Encoding ASCII
+    }
+    catch { Write-ServerLog ('Yeniden başlatılamadı: ' + $_.Exception.Message) }
+    [Environment]::Exit(0)
+}
+
 $bind = '+'; if ($env:SLEEPIFY_BIND) { $bind = $env:SLEEPIFY_BIND }
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add(('http://{0}:{1}/' -f $bind, $Port))
@@ -1099,6 +1194,7 @@ try {
 }
 catch { Write-ServerLog ('Bekçi başlatılamadı: ' + $_.Exception.Message) }
 while ($listener.IsListening) {
+    $tick = [DateTime]::UtcNow
     if ($ar.AsyncWaitHandle.WaitOne(1000)) {
         $ctx = $null
         try { $ctx = $listener.EndGetContext($ar); Handle-Request $ctx }
@@ -1115,4 +1211,7 @@ while ($listener.IsListening) {
     $viewer = (((Get-Date) - $Script:LastRequest).TotalSeconds -lt 120)
     $age = ([DateTime]::UtcNow - $Script:Cache.time).TotalSeconds
     if (($viewer -and $age -gt 5) -or $age -gt 120) { try { Refresh-Downloads } catch { Write-ServerLog ('Yenileme hatası: ' + $_.Exception.Message) } }
+    $busySec = ([DateTime]::UtcNow - $tick).TotalSeconds
+    if ($busySec -gt 6) { Write-ServerLog ('Sunucu {0:N0} sn meşgul kaldı (istek, OCR ya da indirme taraması).' -f $busySec) }
+    if ($Script:RestartRequested) { Restart-Server }
 }

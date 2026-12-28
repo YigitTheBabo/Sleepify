@@ -71,6 +71,27 @@ input.pin{width:100%;background:var(--surface2);border:1.5px solid var(--border)
 #modal .acts button{flex:1;margin:0;text-align:center}
 svg text{fill:var(--sub);font-size:10px}
 .hidden{display:none!important}
+/* animasyonlar: sekme geçişi, onay penceresi, bildirim */
+main{overflow-x:clip}
+.in-r{animation:inR .25s ease-out}.in-l{animation:inL .25s ease-out}
+@keyframes inR{from{opacity:0;transform:translateX(28px)}}
+@keyframes inL{from{opacity:0;transform:translateX(-28px)}}
+#modal,#toast{opacity:0;transition:opacity .22s,transform .22s,display .22s allow-discrete}
+#modal .sheet{transform:translateY(100%);transition:transform .22s ease-out}
+#toast{transform:translateY(16px)}
+#modal[style*="flex"],#toast[style*="block"]{opacity:1;transform:none}
+#modal[style*="flex"] .sheet{transform:none}
+@starting-style{
+#modal[style*="flex"],#toast[style*="block"]{opacity:0}
+#toast[style*="block"]{transform:translateY(16px)}
+#modal[style*="flex"] .sheet{transform:translateY(100%)}
+}
+@media (prefers-reduced-motion:reduce){.in-r,.in-l{animation:none}#modal,#toast,#modal .sheet{transition:none}}
+.sys{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.tile{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:8px 10px;min-width:0}
+.tile b{font-size:17px}
+.tile svg{display:block;width:100%;height:32px;margin:4px 0;border-bottom:1px solid var(--border)}
+.tsub{font-size:11px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -160,11 +181,13 @@ $('#pin').addEventListener('keydown',function(e){if(e.key==='Enter')doLogin()});
 
 /* ---- sekmeler */
 document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){
+  var order=['home','dl','ctl','info'],prev=tab;
   tab=b.dataset.t;
   document.querySelectorAll('nav button').forEach(function(x){x.classList.toggle('act',x===b)});
   ['home','dl','ctl','info'].forEach(function(t){$('#t-'+t).classList.toggle('hidden',t!==tab)});
-  if(tab==='info')loadActions();
+  if(tab==='info'){loadActions();pollSys()}
   render();
+  if(prev!==tab){var sec=$('#t-'+tab);sec.classList.remove('in-r','in-l');sec.classList.add(order.indexOf(tab)>order.indexOf(prev)?'in-r':'in-l')}
 }});
 
 /* ---- yoklama */
@@ -227,7 +250,8 @@ function renderHome(){
   var rest=dls.length-Math.min(act.length,2);
   if(rest>0)h+='<div class="sub" style="margin:10px 2px 0">+ '+rest+' indirme daha (sırada, duraklatılmış ya da diğer): İndirmeler sekmesinde</div>';
   h+=fresh();
-  el.innerHTML=h;bindBanner(el);
+  h+='<button class="btn" id="restartSrv" style="text-align:center">Siteyi yeniden başlat</button>';
+  el.innerHTML=h;bindBanner(el);el.querySelector('#restartSrv').onclick=function(){run('restart_server')};
 }
 function renderDl(){
   var el=$('#t-dl'),dls=st.downloads||[];
@@ -242,7 +266,6 @@ function renderCtl(){
   var h=banner()+'<h2>Kontrol</h2><div class="sub">Yalnızca hazır düğmeler çalışır; serbest komut yok.</div>';
   h+=s.active?'<button class="btn danger" data-c="stop">Sleepify\'ı durdur ve geri yükle<small>Güç ayarları eski haline döner</small></button>'
              :'<button class="btn primary" data-c="start">Sleepify\'ı başlat<small>PC\'deki kayıtlı ayarlarla başlar</small></button>';
-  h+='<button class="btn" data-c="wake">Bilgisayarı aç<small>Sahte uyku modunu kapatır, ekranı açar. İndirmeler sürer.</small></button>';
   h+='<button class="btn" data-c="stopdl_normal" data-risky="1" data-t="İndirmeleri durdur ve normal moda dön" data-x="İndirme uygulamalarına nazik bir kapatma isteği gönderilir (indirme silinmez, zorla kapatma yok). Ardından PC normal moda döner.">İndirmeleri durdur ve normal moda dön<small>Uygulamalara kapatma isteği gönderir, indirme silinmez</small></button>';
   h+='<button class="btn danger" data-c="stopdl_shutdown" data-risky="1" data-t="İndirmeleri durdur ve bilgisayarı kapat" data-x="İndirme uygulamalarına kapatma isteği gönderilir, ayarlar geri yüklenir ve PC 60 saniye içinde kapanır. Bu sürede iptal edebilirsin. Kapandıktan sonra telefondan açamazsın.">İndirmeleri durdur ve bilgisayarı kapat<small>60 sn uyarı verir; iptal edebilirsin</small></button>';
   h+='<div class="card"><b>Bitince ne yapılsın?</b><div class="sub">Bir sonraki başlatmada geçerli olur.</div><div class="chips">';
@@ -260,9 +283,44 @@ function spark(hist){
   var W=320,H=90,max=Math.max.apply(null,hist.concat([100])),n=hist.length,pts=hist.map(function(v,i){return (i*(W/(Math.max(n-1,1)))).toFixed(1)+','+(H-4-(v/max)*(H-14)).toFixed(1)}).join(' ');
   return '<svg viewBox="0 0 '+W+' '+(H+14)+'" width="100%"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="'+pts+'"/><text x="2" y="10">'+fmtB(max*1024)+'/sn</text><text x="2" y="'+(H+11)+'">'+Math.round(n*5/60)+' dk öncesi → şimdi</text></svg>';
 }
+/* ---- sistem kullanımı paneli */
+var sys=null,sysBusy=false,sysErr='',sysFails=0,sysHist={cpu:[],gpu:[],mem:[],disk:[]};
+function sysTile(name,key,sub){
+  var v=sys?sys[key]:null,h=sysHist[key],n=h.length;
+  var pts=h.map(function(p,i){return (100-(n-1-i)*100/29).toFixed(1)+','+(31-p*0.3).toFixed(1)}).join(' ');
+  var g=n>1?'<polygon fill="var(--accent)" opacity=".18" points="'+(100-(n-1)*100/29).toFixed(1)+',32 '+pts+' 100,32"/><polyline fill="none" stroke="var(--accent)" stroke-width="1.5" vector-effect="non-scaling-stroke" points="'+pts+'"/>':'';
+  return '<div class="tile"><div class="row"><span class="sub">'+name+'</span><b>'+(v==null?'—':'%'+v)+'</b></div><svg viewBox="0 0 100 32" preserveAspectRatio="none">'+g+'</svg><div class="tsub">'+sub+'</div></div>';
+}
+function sysInner(){
+  var s=sys||{},pair=function(a,b){return a==null||b==null?'—':fmtB(a)+' / '+fmtB(b)};
+  return sysTile('CPU','cpu','İşlemci')+sysTile('GPU','gpu','Ekran kartı')+sysTile('Bellek','mem',pair(s.memUsed,s.memTotal))+sysTile('SSD','disk','Dolu: '+pair(s.diskUsed,s.diskTotal))+(sysErr?'<div class="tsub" style="grid-column:1/-1;white-space:normal;color:var(--warn)">'+sysErr+'</div>':'');
+}
+function paintSys(){var e=$('#sys');if(e)e.innerHTML=sysInner()}
+function sysMsg(c){return c===404?'Bilgisayarda eski sunucu çalışıyor. Bilgisayarı yeniden başlatıp Sleepify’da telefon erişimini aç.':c?'Sunucu hata verdi (kod '+c+'). server.log dosyasına bak.':'Sunucudan Sunucuya şu an ulaşılamıyor.'}
+function pollSys(){
+  if(tab!=='info'||document.hidden||!TOKEN||sysBusy)return;
+  sysBusy=true;
+  var ac=new AbortController(),kill=setTimeout(function(){ac.abort()},10000);
+  api('/api/system',undefined,ac.signal).then(function(j){
+    if(j._status!==200){var x=new Error('sys');x.code=j._status;throw x}
+    sysErr='';
+    sys=sys||{};sysErr='';sysFails=0;
+    Object.keys(j).forEach(function(k){
+      if(j[k]==null)return;
+      sys[k]=j[k];
+      if(sysHist[k]){sysHist[k].push(j[k]);if(sysHist[k].length>30)sysHist[k].shift()}
+    });
+  }).catch(function(e){
+    if(++sysFails>=3)sysErr=(sys?'Son alınan değerler gösteriliyor. ':'')+sysMsg(e&&e.name==='AbortError'?0:e&&e.code);
+    setTimeout(pollSys,1500);
+  }).then(function(){clearTimeout(kill);sysBusy=false;paintSys()});
+}
+setInterval(pollSys,5000);
+
 function renderInfo(){
   var el=$('#t-info');
   var h=banner()+'<h2>Bilgi</h2>';
+  h+='<div class="card"><b>Sistem kullanımı</b><div class="sys" id="sys">'+sysInner()+'</div></div>';
   h+='<div class="card"><b>Son 30 dakika ağ hızı</b><div style="margin-top:8px">'+spark(st.net.history)+'</div></div>';
   h+='<div class="card"><div class="kv"><span class="sub">PC ile son iletişim</span><span>'+ago(lastOk)+'</span></div><div class="kv"><span class="sub">PC adı</span><span>'+esc(st.pc||'—')+'</span></div><div class="kv"><span class="sub">Sürüm</span><span>Sleepify '+esc(st.version)+'</span></div></div>';
   h+='<div class="card"><b>Son işlemler</b><div class="note" id="acts">'+(actions.length?actions.map(esc).join('<br>'):'Henüz işlem yok')+'</div></div>';

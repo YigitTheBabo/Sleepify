@@ -209,13 +209,16 @@ $xaml = @'
         <Setter.Value>
           <ControlTemplate TargetType="ToggleButton">
             <Border x:Name="T" Width="46" Height="26" CornerRadius="13" Background="{DynamicResource Track}">
-              <Ellipse x:Name="K" Width="20" Height="20" Fill="White" HorizontalAlignment="Left" Margin="3,0,0,0"/>
+              <Grid>
+                <Border x:Name="On" CornerRadius="13" Background="{DynamicResource Accent}" Opacity="0"/>
+                <Ellipse x:Name="K" Width="20" Height="20" Fill="White" HorizontalAlignment="Left" Margin="3,0,0,0">
+                  <Ellipse.RenderTransform><TranslateTransform/></Ellipse.RenderTransform>
+                </Ellipse>
+              </Grid>
             </Border>
             <ControlTemplate.Triggers>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="T" Property="Background" Value="{DynamicResource Accent}"/>
-                <Setter TargetName="K" Property="HorizontalAlignment" Value="Right"/>
-                <Setter TargetName="K" Property="Margin" Value="0,0,3,0"/>
+                <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="K" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="20" Duration="0:0:0.18"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation><DoubleAnimation Storyboard.TargetName="On" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="K" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)" To="0" Duration="0:0:0.18"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation><DoubleAnimation Storyboard.TargetName="On" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.ExitActions>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter TargetName="T" Property="Opacity" Value="0.5"/></Trigger>
             </ControlTemplate.Triggers>
@@ -232,8 +235,10 @@ $xaml = @'
             <StackPanel Orientation="Horizontal" Background="Transparent">
               <Border x:Name="Bx" Width="20" Height="20" CornerRadius="6" BorderThickness="1.5"
                       BorderBrush="{DynamicResource SubText}" Background="Transparent" VerticalAlignment="Center">
-                <Path x:Name="Ck" Data="M4,10 L8,14 L16,5" Stroke="White" StrokeThickness="2" Visibility="Collapsed"
-                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                <Path x:Name="Ck" Data="M1,6 L5,10 L13,1" HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="White" StrokeThickness="2" Opacity="0" RenderTransformOrigin="0.5,0.5"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                  <Path.RenderTransform><ScaleTransform ScaleX="0.3" ScaleY="0.3"/></Path.RenderTransform>
+                </Path>
               </Border>
               <ContentPresenter Margin="10,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>
@@ -241,7 +246,7 @@ $xaml = @'
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="Bx" Property="Background" Value="{DynamicResource Accent}"/>
                 <Setter TargetName="Bx" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                <Setter TargetName="Ck" Property="Visibility" Value="Visible"/>
+                <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Ck" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation><DoubleAnimation Storyboard.TargetName="Ck" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.18"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation><DoubleAnimation Storyboard.TargetName="Ck" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.18"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Ck" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation><DoubleAnimation Storyboard.TargetName="Ck" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="0.3" Duration="0:0:0.12"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation><DoubleAnimation Storyboard.TargetName="Ck" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="0.3" Duration="0:0:0.12"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.ExitActions>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -261,7 +266,10 @@ $xaml = @'
     </Style>
     <Style x:Key="SlideThumb" TargetType="Thumb">
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb">
-        <Ellipse Width="18" Height="18" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Surface}" StrokeThickness="3"/>
+        <Ellipse x:Name="E" Width="18" Height="18" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Surface}" StrokeThickness="3" RenderTransformOrigin="0.5,0.5">
+          <Ellipse.RenderTransform><ScaleTransform/></Ellipse.RenderTransform>
+        </Ellipse>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="E" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.25" Duration="0:0:0.12"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation><DoubleAnimation Storyboard.TargetName="E" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.25" Duration="0:0:0.12"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.EnterActions><Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="E" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.12"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation><DoubleAnimation Storyboard.TargetName="E" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.12"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation></Storyboard></BeginStoryboard></Trigger.ExitActions></Trigger></ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style TargetType="Slider">
@@ -576,6 +584,7 @@ $xaml = @'
                 </StackPanel>
                 <ToggleButton x:Name="SwPhone" Grid.Column="1" Style="{StaticResource Switch}"/>
               </Grid>
+              <Button x:Name="BtnRestartSrv" Style="{StaticResource Btn}" Content="Siteyi yeniden başlat" HorizontalAlignment="Left" Margin="0,12,0,0"/>
               <TextBlock x:Name="TxtPhoneMsg" Style="{StaticResource Sub}" Margin="0,10,0,0" Visibility="Collapsed"/>
             </StackPanel>
           </Border>
@@ -662,7 +671,7 @@ $xaml = @'
             <StackPanel Orientation="Horizontal">
               <Image x:Name="ImgLogoInfo" Width="64" Height="64" RenderOptions.BitmapScalingMode="HighQuality"/>
               <StackPanel Margin="16,0,0,0" VerticalAlignment="Center">
-                <TextBlock Text="Sleepify  ·  Sürüm 1.2" FontSize="18" FontWeight="Bold"/>
+                <TextBlock Text="Sleepify  ·  Sürüm 1.3" FontSize="18" FontWeight="Bold"/>
                 <Border CornerRadius="8" Background="{DynamicResource Surface2}" Padding="10,4" Margin="0,6,0,0" HorizontalAlignment="Left">
                   <TextBlock Text="Yapay zekâ ile geliştirildi" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
                 </Border>
@@ -749,7 +758,7 @@ foreach ($n in 'BtnTheme', 'ThemeIcon', 'ThemeText', 'NavHome', 'NavSettings', '
     'PrBalanced', 'PrSaver', 'PrFast', 'RbNone', 'RbSleep', 'RbHib', 'RbShut', 'PnlIdle', 'SldIdleMin', 'SldIdleKb', 'SldDisp', 'SldCpu', 'SldEpp',
     'SwLimit', 'SwBoost', 'SwLid', 'SettingsRoot', 'AppsRoot', 'BtnAll', 'BtnNone', 'WpKnown', 'BtnScan', 'WpRunning', 'TbExtra',
     'TxtPaths', 'BtnOpenLog', 'BtnShortcut', 'ImgLogoSide', 'ImgLogoInfo',
-    'NavPhone', 'PgPhone', 'TxtPhoneState', 'SwPhone', 'TxtPhoneMsg', 'TxtAddrs', 'BtnCopyAddr', 'TxtPinInfo', 'PbPin', 'BtnSavePin',
+    'NavPhone', 'PgPhone', 'TxtPhoneState', 'SwPhone', 'BtnRestartSrv', 'TxtPhoneMsg', 'TxtAddrs', 'BtnCopyAddr', 'TxtPinInfo', 'PbPin', 'BtnSavePin',
     'SwDark', 'TxtDarkInfo', 'RbClassic', 'RbOcr', 'TxtOcrInfo', 'BtnOcrArea',
     'TbPort', 'BtnSavePort', 'CkAutoStart', 'TbQbUrl', 'TbQbUser', 'PbQb', 'BtnSaveQb', 'TxtPhoneLog') { Set-Variable -Name $n -Value (N $n) -Scope Script }
 
@@ -801,9 +810,50 @@ $BtnTheme.Add_Click({
 # ------------------------------------------------------------------------------
 #  SAYFA GEZİNME
 # ------------------------------------------------------------------------------
+# Animasyonlar yalnızca görünümü oynatır; ayar değerlerine dokunmaz.
+function Start-Anim($target, $prop, [double]$from, [double]$to, [int]$ms = 220) {
+    if (-not [Windows.SystemParameters]::ClientAreaAnimation) { return }
+    $an = [Windows.Media.Animation.DoubleAnimation]::new($from, $to, [Windows.Duration]::new([TimeSpan]::FromMilliseconds($ms)))
+    $ease = [Windows.Media.Animation.CubicEase]::new(); $ease.EasingMode = 'EaseOut'
+    $an.EasingFunction = $ease; $an.FillBehavior = 'Stop'
+    $target.BeginAnimation($prop, $an)
+}
+function Set-Dim($el, [double]$to) {
+    $from = $el.Opacity; $el.Opacity = $to
+    if ($from -ne $to -and $el.IsVisible) { Start-Anim $el ([Windows.UIElement]::OpacityProperty) $from $to }
+}
+$Script:PageIndex = 0
 function Show-Page($page) {
-    foreach ($p in $PgHome, $PgSettings, $PgApps, $PgPhone, $PgInfo) { $p.Visibility = 'Collapsed' }
+    $pages = @($PgHome, $PgSettings, $PgApps, $PgPhone, $PgInfo)
+    $i = [array]::IndexOf($pages, $page)
+    $dir = $(if ($i -ge $Script:PageIndex) { 1 } else { -1 })
+    $Script:PageIndex = $i
+    foreach ($p in $pages) { $p.Visibility = 'Collapsed' }
     $page.Visibility = 'Visible'
+    $tt = [Windows.Media.TranslateTransform]::new(); $page.RenderTransform = $tt
+    Start-Anim $tt ([Windows.Media.TranslateTransform]::XProperty) (36 * $dir) 0
+    Start-Anim $page ([Windows.UIElement]::OpacityProperty) 0 1
+}
+# Ayar çubukları: değer anında değişir, düğme ve dolgu eski yerinden kayarak gelir.
+foreach ($sld in $SldIdleMin, $SldIdleKb, $SldDisp, $SldCpu, $SldEpp) {
+    $sld.Add_ValueChanged({
+            param($src, $e)
+            try {
+                if (-not $src.IsVisible) { return }
+                $track = $src.Template.FindName('PART_Track', $src)
+                if ($null -eq $track -or $track.Thumb.IsDragging) { return }
+                $range = $src.Maximum - $src.Minimum
+                $usable = $track.ActualWidth - $track.Thumb.ActualWidth
+                $half = $track.Thumb.ActualWidth / 2
+                $oldW = $usable * ($e.OldValue - $src.Minimum) / $range + $half
+                $newW = $usable * ($e.NewValue - $src.Minimum) / $range + $half
+                $tt = [Windows.Media.TranslateTransform]::new(); $track.Thumb.RenderTransform = $tt
+                Start-Anim $tt ([Windows.Media.TranslateTransform]::XProperty) ($oldW - $newW) 0
+                $sc = [Windows.Media.ScaleTransform]::new(); $track.DecreaseRepeatButton.RenderTransform = $sc
+                Start-Anim $sc ([Windows.Media.ScaleTransform]::ScaleXProperty) ($oldW / $newW) 1
+            }
+            catch { }
+        })
 }
 $NavHome.Add_Checked({ Show-Page $PgHome })
 $NavSettings.Add_Checked({ Show-Page $PgSettings })
@@ -838,7 +888,7 @@ function Write-Controls {
     foreach ($label in $Script:Known.Keys) { $Script:KnownChecks[$label].IsChecked = ($un -notcontains $label) }
     $TbExtra.Text = [string]$Script:Cfg['ExtraProtect']
     $PnlIdle.IsEnabled = (-not $RbNone.IsChecked)
-    $PnlIdle.Opacity = $(if ($RbNone.IsChecked) { 0.45 } else { 1 })
+    Set-Dim $PnlIdle $(if ($RbNone.IsChecked) { 0.45 } else { 1 })
     $Script:Loading = $false
 }
 
@@ -852,7 +902,7 @@ function Read-Controls {
     $Script:Cfg['DarkScreen'] = [bool]$SwDark.IsChecked
     $Script:Cfg['Unprotected'] = @($Script:Known.Keys | Where-Object { -not $Script:KnownChecks[$_].IsChecked })
     $Script:Cfg['ExtraProtect'] = $TbExtra.Text
-    $PnlIdle.IsEnabled = ($fa -ne 'None'); $PnlIdle.Opacity = $(if ($fa -eq 'None') { 0.45 } else { 1 })
+    $PnlIdle.IsEnabled = ($fa -ne 'None'); Set-Dim $PnlIdle $(if ($fa -eq 'None') { 0.45 } else { 1 })
 }
 
 function Add-Chip([string]$text) {
@@ -1128,6 +1178,18 @@ $SwPhone.Add_Click({
         }
         Update-PhoneUi
     })
+$BtnRestartSrv.Add_Click({
+        if (-not (Get-PhoneConfig)['Enabled']) { Show-Msg 'Önce telefon erişimini aç.' 'Warning'; return }
+        $sp = Get-ServerPid
+        if ($sp) {
+            $old = Get-Process -Id $sp -ErrorAction SilentlyContinue
+            Stop-PhoneServer
+            if ($old) { [void]$old.WaitForExit(5000) }
+        }
+        Start-PhoneServer
+        Set-PhoneNote 'Site yeniden başlatılıyor. Telefon PIN''i tekrar isteyecek.'
+        Update-PhoneUi
+    })
 $BtnSavePin.Add_Click({
         $pin = $PbPin.Password
         if ($pin.Length -lt 6) { Show-Msg 'PIN en az 6 karakter olmalı.' 'Warning'; return }
@@ -1359,7 +1421,12 @@ $timer.Add_Tick({
         }
     })
 
-$Win.Add_Closing({ Read-Controls; Save-Settings; try { $Script:Mutex.ReleaseMutex() } catch { } })
+$Win.Add_Closing({
+        Read-Controls; Save-Settings
+        # Telefon erişimi açıksa pencere kapanırken sunucunun arka planda çalıştığından emin ol
+        try { $c = Get-PhoneConfig; if ($c['Enabled'] -and $c['PinHash'] -and -not (Get-ServerPid)) { Start-PhoneServer } } catch { }
+        try { $Script:Mutex.ReleaseMutex() } catch { }
+    })
 
 Write-Controls
 Write-PhoneControls
