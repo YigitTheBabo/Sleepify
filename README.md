@@ -38,11 +38,11 @@ Windows 10/11 + Windows PowerShell 5.1 gerekir. Telefon web surumunde bazi tekni
 ilerleyen guncellemelerde duzeltilecektir.
 
 
+## 1.2
+- OCR indirme takibi: Telefon erisimi sayfasindan sec, pencereyi ve yuzde alanini ciz. 10 saniyede bir okunur, goruntu kaydedilmez.
+- Davranis: "Sleepify acikken ekrani karart" secenegi. OCR takibinde ekran acik kalir (daha fazla elektrik harcayabilir).
+
 ## 1.3
 - Arayuz ve telefon sitesine animasyonlar, sistem kullanimi paneli.
 - "Siteyi yeniden baslat" dugmesi (telefon ana sayfa ve bilgisayar).
 - Telefondaki "Bilgisayari ac" dugmesi kaldirildi; "durdur" artik ekrani da acar.
-
-## 1.2
-- OCR indirme takibi: Telefon erisimi sayfasindan sec, pencereyi ve yuzde alanini ciz. 10 saniyede bir okunur, goruntu kaydedilmez.
-- Davranis: "Sleepify acikken ekrani karart" secenegi. OCR takibinde ekran acik kalir (daha fazla elektrik harcayabilir).
