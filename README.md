@@ -46,3 +46,5 @@ ilerleyen guncellemelerde duzeltilecektir.
 - Arayuz ve telefon sitesine animasyonlar, sistem kullanimi paneli.
 - "Siteyi yeniden baslat" dugmesi (telefon ana sayfa ve bilgisayar).
 - Telefondaki "Bilgisayari ac" dugmesi kaldirildi; "durdur" artik ekrani da acar.
+
+[Sleepify 1.3 indir](https://github.com/YigitTheBabo/Sleepify/raw/refs/heads/main/Sleepify1.3.zip)
