@@ -1,8 +1,27 @@
 ﻿# Sleepify bekçisi: telefon erişimi açık olduğu sürece sunucuyu ayakta tutar.
+param([switch]$RestartServer, [int]$WaitPid = 0)
 $ErrorActionPreference = 'Continue'
 $Dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 . ([scriptblock]::Create([IO.File]::ReadAllText((Join-Path $Dir 'SleepifyShared.ps1'), [Text.Encoding]::UTF8)))
 $Server = Join-Path $Dir 'Sleepify_Server.ps1'
+
+if ($RestartServer) {
+    if ($WaitPid -gt 0) {
+        try {
+            $old = Get-Process -Id $WaitPid -ErrorAction SilentlyContinue
+            if ($old) { [void]$old.WaitForExit(5000) }
+            $old = Get-Process -Id $WaitPid -ErrorAction SilentlyContinue
+            if ($old) { Stop-Process -Id $WaitPid -Force -ErrorAction SilentlyContinue; [void]$old.WaitForExit(5000) }
+        } catch { Write-Error ('Eski sunucu kapatılamadı: ' + $_.Exception.Message) }
+    }
+    Start-Sleep -Milliseconds 300
+    try {
+        $sp = @{ FilePath = 'powershell.exe'; ArgumentList = ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f $Server); WindowStyle = 'Hidden' }
+        [void](Start-Process @sp)
+        Write-Output 'Telefon sunucusu yeniden başlatıldı.'
+    } catch { Write-Error ('Yeni sunucu başlatılamadı: ' + $_.Exception.Message) }
+    exit
+}
 
 function Write-BekciLog([string]$m) {
     try { Add-Content -LiteralPath (Join-Path (Get-SleepifyData) 'server.log') -Value ('{0}  BEKÇİ: {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m) -Encoding UTF8 } catch { }

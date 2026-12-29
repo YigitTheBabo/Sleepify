@@ -2,7 +2,7 @@
 <#
     Sleepify - Sleep Mode 3.0 için arayüz (WPF)
     Bu dosya yalnızca arayüzdür; asıl işi Engine\Sleep_Mode_3_0.ps1 yapar.
-    Başlatmak için Sleepify.vbs dosyasına çift tıkla.
+    Başlatmak için Sleepify.cmd dosyasına çift tıkla.
 #>
 $ErrorActionPreference = 'Stop'
 if ($SleepifyDir) { $Script:AppDir = $SleepifyDir; $Script:SelfPath = Join-Path $SleepifyDir 'Sleepify.ps1'; $Script:InExe = $true }
@@ -712,7 +712,7 @@ $xaml = @'
             <StackPanel>
               <TextBlock Text="Telefon erişimi nasıl çalışır?" Style="{StaticResource H2}"/>
               <TextBlock Style="{StaticResource Sub}" LineHeight="21"
-                         Text="•  PC'de küçük bir sunucu çalışır; telefonun tarayıcısı o adrese bağlanır. İnternet üzerinde bir sunucu, hesap ya da bulut kullanılmaz.&#x0A;•  Erişim PIN ile korunur. Aynı Wi-Fi'de trafik şifrelenmez (http); bu yüzden herkese açık Wi-Fi'de kullanma. Farklı ağdan bağlanmak için Tailscale (şifreli) öneririz; modemde port açma.&#x0A;•  Telefondan yalnızca hazır işlemler yapılır: başlat/durdur, bilgisayarı aç, indirmeleri durdur, kapat. Serbest komut ya da uzak masaüstü yoktur.&#x0A;•  'İndirmeleri durdur' uygulamalara nazik bir kapatma isteği gönderir; indirmeyi silmez, zorla kapatmaz. Tarayıcılara dokunmaz.&#x0A;•  İlerleme Steam, qBittorrent, Epic, Xbox/Store ve tarayıcı indirmeleri için okunur. Epic ve tarayıcıda değerler tahminidir, bazı uygulamalar ilerleme paylaşmaz. Kalan süre her zaman bir tahmindir.&#x0A;•  PC kapalıysa ya da uykudaysa telefon ulaşamaz. Windows hesabın açık kalmalı ('Oturumu kapat' yapma)."/>
+                         Text="•  PC'de küçük bir sunucu çalışır; telefonun tarayıcısı o adrese bağlanır. İnternet üzerinde bir sunucu, hesap ya da bulut kullanılmaz.&#x0A;•  Erişim PIN ile korunur. Aynı Wi-Fi'de trafik şifrelenmez (http); bu yüzden herkese açık Wi-Fi'de kullanma. Farklı ağdan bağlanmak için Tailscale (şifreli) öneririz; modemde port açma.&#x0A;•  Telefondan yalnızca hazır işlemler yapılır: Sleepify'ı başlat/durdur, indirmeleri durdur, kapat. Serbest komut ya da uzak masaüstü yoktur.&#x0A;•  'İndirmeleri durdur' uygulamalara nazik bir kapatma isteği gönderir; indirmeyi silmez, zorla kapatmaz. Tarayıcılara dokunmaz.&#x0A;•  İlerleme Steam, qBittorrent, Epic, Xbox/Store ve tarayıcı indirmeleri için okunur. Epic ve tarayıcıda değerler tahminidir, bazı uygulamalar ilerleme paylaşmaz. Kalan süre her zaman bir tahmindir.&#x0A;•  PC kapalıysa ya da uykudaysa telefon ulaşamaz. Windows hesabın açık kalmalı ('Oturumu kapat' yapma)."/>
             </StackPanel>
           </Border>
 

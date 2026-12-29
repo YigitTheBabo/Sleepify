@@ -1075,7 +1075,7 @@ function Get-SystemUsage {
         [void]$ps.AddScript($Script:SysProbe.ToString()).AddArgument($Script:SysData).AddArgument((Join-Path (Get-SleepifyData) 'server.log'))
         $Script:SysJob = @{ ps = $ps; handle = $ps.BeginInvoke() }
     }
-    $o = $Script:SysData.Clone(); $o.Remove('wanted')
+    $o = $Script:SysData.Clone(); [void]$o.Remove('wanted')
     return $o
 }
 
@@ -1158,18 +1158,12 @@ if ($env:SLEEPIFY_SESSIONS) {
     Remove-Item Env:SLEEPIFY_SESSIONS
 }
 function Restart-Server {
-    Start-Sleep -Milliseconds 800
     $listener.Close()
     try { $Script:Mutex.ReleaseMutex(); $Script:Mutex.Dispose() } catch { }
-    $env:SLEEPIFY_SESSIONS = (@($Script:Tokens.Keys | ForEach-Object { '{0}|{1}' -f $_, $Script:Tokens[$_].Ticks }) -join ';')
-    $a = @{ FilePath = (Get-Process -Id $PID).Path; PassThru = $true; ArgumentList = ('-NoProfile -ExecutionPolicy Bypass -File "{0}"' -f (Join-Path $Script:Dir 'Sleepify_Server.ps1')) }
-    if ($Script:OnWindows) { $a['WindowStyle'] = 'Hidden' }
-    try {
-        $np = Start-Process @a
-        # Bekçi ikinci bir kopya açmasın diye yeni sürecin kimliği hemen yazılır
-        Set-Content -LiteralPath (Join-Path (Get-SleepifyData) 'server.pid') -Value ('{0};{1}' -f $np.Id, $np.StartTime.Ticks) -Encoding ASCII
-    }
-    catch { Write-ServerLog ('Yeniden başlatılamadı: ' + $_.Exception.Message) }
+    $launcher = Join-Path $Script:Dir 'Sleepify_Bekci.ps1'
+    $args = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}" -RestartServer -WaitPid {1}' -f $launcher, $PID
+    try { [void](Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList $args) }
+    catch { Write-ServerLog ('Yeniden başlatıcı açılamadı: ' + $_.Exception.Message) }
     [Environment]::Exit(0)
 }
 

@@ -1,5 +1,5 @@
 // Sleepify'daki telefon sunucusunun portu (telefonda açtığın adresin sonundaki sayı)
-const PORT = 8764;
+const PORT = 8765;
 const INSTANCE = crypto.randomUUID();
 let timer = null;
 

@@ -27,8 +27,8 @@ TELEFON ERISIMI (yeni)
    PIN ile gir. Istersen sayfayi ana ekrana ekle.
 4) Farkli agdan baglanmak icin PC ve telefona Tailscale kur; 100.x adresiyle ac. Modemde port acma.
 Telefonda: Ana sayfa (durum), Indirmeler (ilerleme/hiz/tahmini kalan sure), Kontrol, Bilgi.
-Kontrol: Sleepify'i baslat/durdur, "Bilgisayari ac" (indirmelere dokunmadan normal moda don),
-"Indirmeleri durdur ve normal moda don", "Indirmeleri durdur ve bilgisayari kapat" (60 sn, iptal edilebilir).
+Kontrol: Sleepify'i baslat/durdur, "Indirmeleri durdur ve normal moda don",
+"Indirmeleri durdur ve bilgisayari kapat" (60 sn, iptal edilebilir).
 Indirme ilerlemesi: Steam, qBittorrent (Web Arayuzu acik olmali), Epic (tahmini), Xbox/Microsoft Store
 (toplam), tarayici indirmeleri (Chrome, Edge, Brave, Opera, Vivaldi, Yandex, Firefox: yuzdeli; gizli sekme haric). Okunamayan uygulamalar icin sadece "calisiyor" notu gorunur.
 Sunucu sorunlari: Telefon_Sunucu_Hata_Ayiklama.cmd veya %ProgramData%\Sleepify\server.log
@@ -38,13 +38,11 @@ Windows 10/11 + Windows PowerShell 5.1 gerekir. Telefon web surumunde bazi tekni
 ilerleyen guncellemelerde duzeltilecektir.
 
 
-## 1.2
-- OCR indirme takibi: Telefon erisimi sayfasindan sec, pencereyi ve yuzde alanini ciz. 10 saniyede bir okunur, goruntu kaydedilmez.
-- Davranis: "Sleepify acikken ekrani karart" secenegi. OCR takibinde ekran acik kalir (daha fazla elektrik harcayabilir).
-
 ## 1.3
 - Arayuz ve telefon sitesine animasyonlar, sistem kullanimi paneli.
 - "Siteyi yeniden baslat" dugmesi (telefon ana sayfa ve bilgisayar).
 - Telefondaki "Bilgisayari ac" dugmesi kaldirildi; "durdur" artik ekrani da acar.
 
-[Sleepify 1.3 indir](https://github.com/YigitTheBabo/Sleepify/raw/refs/heads/main/Sleepify1.3.zip)
+## 1.2
+- OCR indirme takibi: Telefon erisimi sayfasindan sec, pencereyi ve yuzde alanini ciz. 10 saniyede bir okunur, goruntu kaydedilmez.
+- Davranis: "Sleepify acikken ekrani karart" secenegi. OCR takibinde ekran acik kalir (daha fazla elektrik harcayabilir).
