@@ -46,3 +46,5 @@ ilerleyen guncellemelerde duzeltilecektir.
 ## 1.2
 - OCR indirme takibi: Telefon erisimi sayfasindan sec, pencereyi ve yuzde alanini ciz. 10 saniyede bir okunur, goruntu kaydedilmez.
 - Davranis: "Sleepify acikken ekrani karart" secenegi. OCR takibinde ekran acik kalir (daha fazla elektrik harcayabilir).
+
+[Sleepify 1.3 İndir](https://github.com/YigitTheBabo/Sleepify/raw/refs/heads/main/Sleepify1.3.zip)
