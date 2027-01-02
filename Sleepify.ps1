@@ -81,6 +81,7 @@ function Save-Settings {
     try {
         if (-not (Test-Path -LiteralPath $Script:DataDir)) { New-Item -ItemType Directory -Path $Script:DataDir -Force | Out-Null }
         ($Script:Cfg | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $Script:SettingsFile -Encoding UTF8
+        $Script:SettingsStamp = (Get-Item -LiteralPath $Script:SettingsFile).LastWriteTimeUtc
     }
     catch { }
 }
@@ -926,6 +927,20 @@ function Refresh-Summary {
     if ($Script:Cfg['FinishAction'] -ne 'None') { Add-Chip ('Ağ ' + $Script:Cfg['IdleMinutes'] + ' dk < ' + $Script:Cfg['IdleKBps'] + ' KB/sn') }
 }
 
+# Telefondan değiştirilen ayarları al; yoksa pencere eski değerlerle üzerine yazar
+$Script:SettingsStamp = [DateTime]::MinValue
+function Sync-Settings {
+    try {
+        $t = (Get-Item -LiteralPath $Script:SettingsFile -ErrorAction Stop).LastWriteTimeUtc
+        if ($t -eq $Script:SettingsStamp) { return }
+        $j = Get-Content -Raw -LiteralPath $Script:SettingsFile -Encoding UTF8 | ConvertFrom-Json
+        foreach ($k in 'FinishAction', 'DisplayOff', 'CpuMax', 'Epp', 'DisableBoost', 'LimitOthers') { if ($null -ne $j.$k) { $Script:Cfg[$k] = $j.$k } }
+        $Script:SettingsStamp = $t
+        Write-Controls; Refresh-Summary
+    }
+    catch { }
+}
+
 $onChange = { if (-not $Script:Loading) { Read-Controls; Save-Settings; Refresh-Summary } }
 foreach ($r in $RbNone, $RbSleep, $RbHib, $RbShut) { $r.Add_Checked($onChange) }
 foreach ($s in $SldIdleMin, $SldIdleKb, $SldDisp, $SldCpu, $SldEpp) { $s.Add_ValueChanged($onChange) }
@@ -1112,6 +1127,13 @@ function Stop-PhoneServer {
     if ($sp) { try { Stop-Process -Id $sp -Force -ErrorAction Stop } catch { } }
     $Script:PhoneStartAt = $null
 }
+function Restart-PhoneServer {
+    $sp = Get-ServerPid
+    $old = $null; if ($sp) { $old = Get-Process -Id $sp -ErrorAction SilentlyContinue }
+    Stop-PhoneServer
+    if ($old) { [void]$old.WaitForExit(5000) }
+    Start-PhoneServer
+}
 function Get-LocalAddresses([int]$port) {
     $lines = @()
     foreach ($n in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
@@ -1180,13 +1202,8 @@ $SwPhone.Add_Click({
     })
 $BtnRestartSrv.Add_Click({
         if (-not (Get-PhoneConfig)['Enabled']) { Show-Msg 'Önce telefon erişimini aç.' 'Warning'; return }
-        $sp = Get-ServerPid
-        if ($sp) {
-            $old = Get-Process -Id $sp -ErrorAction SilentlyContinue
-            Stop-PhoneServer
-            if ($old) { [void]$old.WaitForExit(5000) }
-        }
-        Start-PhoneServer
+        try { Set-PhoneFirewall $true ([int](Get-PhoneConfig)['Port']) } catch { }
+        Restart-PhoneServer
         Set-PhoneNote 'Site yeniden başlatılıyor. Telefon PIN''i tekrar isteyecek.'
         Update-PhoneUi
     })
@@ -1201,7 +1218,12 @@ $BtnSavePort.Add_Click({
         $port = 0
         if (-not [int]::TryParse($TbPort.Text, [ref]$port) -or $port -lt 1024 -or $port -gt 65535) { Show-Msg 'Port 1024 ile 65535 arasında olmalı.' 'Warning'; return }
         $c = Get-PhoneConfig; $c['Port'] = $port; Save-PhoneConfig $c
-        if (Get-ServerPid) { Show-Msg 'Port kaydedildi. Geçerli olması için telefon erişimini kapatıp tekrar aç.' } else { Show-Msg 'Port kaydedildi.' }
+        if ($c['Enabled']) {
+            try { Set-PhoneFirewall $true $port } catch { }
+            Restart-PhoneServer
+            Show-Msg 'Port kaydedildi, telefon sunucusu yeni portla yeniden başlatıldı.'
+        }
+        else { Show-Msg 'Port kaydedildi.' }
         Update-PhoneUi
     })
 $BtnSaveQb.Add_Click({
@@ -1377,6 +1399,7 @@ $timer = New-Object Windows.Threading.DispatcherTimer
 $timer.Interval = [TimeSpan]::FromSeconds(1)
 $timer.Add_Tick({
         $Script:Tick++
+        if (($Script:Tick % 2) -eq 0) { Sync-Settings }
         $st = $null
         if (($Script:Tick % 2) -eq 0 -or $Script:Mode -ne 'On') { $st = Get-EngineState }
 
@@ -1422,6 +1445,7 @@ $timer.Add_Tick({
     })
 
 $Win.Add_Closing({
+        Sync-Settings
         Read-Controls; Save-Settings
         # Telefon erişimi açıksa pencere kapanırken sunucunun arka planda çalıştığından emin ol
         try { $c = Get-PhoneConfig; if ($c['Enabled'] -and $c['PinHash'] -and -not (Get-ServerPid)) { Start-PhoneServer } } catch { }

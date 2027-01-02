@@ -323,6 +323,7 @@ function Get-XboxGamesDownloads {
             $c = $Script:XboxSize[$id]
             if (-not $c -or ($now - $c.t).TotalSeconds -gt 15) {
                 $sz = Get-DirSize $d.FullName 2000
+                if ($sz -lt 0 -and $c) { $sz = $c.size }
                 $c = @{ t = $now; size = $sz }; $Script:XboxSize[$id] = $c
             }
             $seen = $Script:XboxSeen[$id]
@@ -350,7 +351,8 @@ function Get-DoDownloads {
     if (([DateTime]::UtcNow - $Script:DoCache.t).TotalSeconds -gt 30) {
         $Script:DoCache = @{ t = [DateTime]::UtcNow; items = @(Get-DoDownloadsLive) }
     }
-    return $Script:DoCache.items
+    # Kopya döndür: Update-Items nesneyi değiştiriyor, önbellek bozulmasın
+    foreach ($i in $Script:DoCache.items) { $i.Clone() }
 }
 
 # ---- Tarayıcıların toplam boyut kayıtları (yüzde için)
@@ -661,7 +663,7 @@ function Update-Items($items) {
                 }
             }
             else {
-                $Script:Hist[$it.id] = @{ t = $now; done = $it.done; speed = $null; changedAt = $now }
+                $Script:Hist[$it.id] = @{ t = $now; done = $it.done; speed = $null; changedAt = $(if ($it.needsActivity) { [DateTime]::MinValue } else { $now }) }
                 $prev = $Script:Hist[$it.id]
             }
             if (-not $provided -and $prev.speed -ne $null -and $it.state -in 'downloading', 'staging') { $it.speed = [Math]::Round($prev.speed) }
@@ -851,7 +853,7 @@ function Set-Profile([string]$name) {
     $c = Get-SleepifySettings
     switch ($name) {
         'balanced' { $c['DisplayOff'] = 1; $c['CpuMax'] = 70; $c['Epp'] = 75; $c['DisableBoost'] = $true }
-        'saver' { $c['DisplayOff'] = 1; $c['CpuMax'] = 50; $c['Epp'] = 90; $c['DisableBoost'] = $true }
+        'saver' { $c['DisplayOff'] = 1; $c['CpuMax'] = 30; $c['Epp'] = 100; $c['DisableBoost'] = $true; $c['LimitOthers'] = $true }
         'fast' { $c['DisplayOff'] = 1; $c['CpuMax'] = 100; $c['Epp'] = 50; $c['DisableBoost'] = $false }
         default { return $false }
     }

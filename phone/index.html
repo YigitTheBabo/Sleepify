@@ -296,7 +296,7 @@ function sysInner(){
   return sysTile('CPU','cpu','İşlemci')+sysTile('GPU','gpu','Ekran kartı')+sysTile('Bellek','mem',pair(s.memUsed,s.memTotal))+sysTile('SSD','disk','Dolu: '+pair(s.diskUsed,s.diskTotal))+(sysErr?'<div class="tsub" style="grid-column:1/-1;white-space:normal;color:var(--warn)">'+sysErr+'</div>':'');
 }
 function paintSys(){var e=$('#sys');if(e)e.innerHTML=sysInner()}
-function sysMsg(c){return c===404?'Bilgisayarda eski sunucu çalışıyor. Bilgisayarı yeniden başlatıp Sleepify’da telefon erişimini aç.':c?'Sunucu hata verdi (kod '+c+'). server.log dosyasına bak.':'Sunucudan Sunucuya şu an ulaşılamıyor.'}
+function sysMsg(c){return c===404?'Bilgisayarda eski sunucu çalışıyor. Bilgisayarı yeniden başlatıp Sleepify’da telefon erişimini aç.':c?'Sunucu hata verdi (kod '+c+'). server.log dosyasına bak.':'Sunucuya şu an ulaşılamıyor.'}
 function pollSys(){
   if(tab!=='info'||document.hidden||!TOKEN||sysBusy)return;
   sysBusy=true;
@@ -352,6 +352,7 @@ function ask(title,text,cmd){
 }
 $('#mNo').onclick=function(){$('#modal').style.display='none';pending=null};
 $('#mYes').onclick=function(){
+  if(busy||!pending)return;
   var pin=$('#mPin').value.trim();if(!pin){$('#mErr').textContent='PIN gerekli.';return}
   $('#mErr').textContent='';var cmd=pending;
   busy=true;api('/api/cmd',{cmd:cmd,pin:pin}).then(function(j){

@@ -102,7 +102,7 @@ foreach ($n in @('system', 'idle', 'registry', 'smss', 'csrss', 'wininit', 'winl
         'conhost', 'openconsole', 'windowsterminal', 'wt', 'cmd', 'powershell', 'pwsh', 'audiodg',
         'msmpeng', 'mpdefendercoreservice', 'nissrv', 'securityhealthservice', 'securityhealthsystray',
         'wmiprvse', 'dllhost', 'spoolsv', 'lockapp', 'taskmgr', 'smartscreen', 'backgroundtaskhost',
-        'applicationframehost', 'systemsettings', 'useroobebroker', 'wlanext', 'msedgewebview2')) {
+        'applicationframehost', 'systemsettings', 'useroobebroker', 'wlanext', 'msedgewebview2', 'sleepify')) {
     $Script:ExcludeNames[$n] = $true
 }
 

@@ -13,7 +13,8 @@ $files = @(
     'assets\sleepify.ico',
     'phone\index.html', 'phone\manifest.webmanifest', 'phone\icon-192.png', 'phone\icon-512.png',
     'Restore.cmd', 'Sleepify_Hata_Ayiklama.cmd', 'Telefon_Sunucu_Hata_Ayiklama.cmd',
-    'Xbox_Tani.cmd', 'Xbox_Tani.ps1', 'README.md'
+    'Xbox_Tani.cmd', 'Xbox_Tani.ps1', 'README.md',
+    'chrome-eklentisi\manifest.json', 'chrome-eklentisi\background.js'
 )
 
 $src = @'
